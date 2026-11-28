@@ -124,3 +124,19 @@ private fun IgnoredPlayerConnectedPreview() = WidgetTheme {
 @Composable
 private fun SwitchPlayerPreview() =
     WidgetTheme { MediaWidget.WidgetContent(previewTrack.copy(canSwitchPlayer = true)) }
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 320, heightDp = 100)
+@Composable
+private fun DarkCoverColorPreview() {
+    val track = previewTrack.copy(coverColor = 0xFF5B2333.toInt())
+    WidgetTheme(coverColor = track.coverColor) { MediaWidget.WidgetContent(track) }
+}
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 320, heightDp = 100)
+@Composable
+private fun LightCoverColorPreview() {
+    val track = previewTrack.copy(coverColor = 0xFFF2D27A.toInt())
+    WidgetTheme(coverColor = track.coverColor) { MediaWidget.WidgetContent(track) }
+}

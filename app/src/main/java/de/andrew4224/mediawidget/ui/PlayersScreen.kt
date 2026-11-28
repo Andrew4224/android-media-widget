@@ -2,9 +2,12 @@ package de.andrew4224.mediawidget.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,26 +18,38 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,6 +57,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
+import de.andrew4224.mediawidget.media.PlayerAction
+import de.andrew4224.mediawidget.media.PlayerActions
 import kotlinx.coroutines.launch
 
 @Composable
@@ -50,10 +67,12 @@ fun PlayersScreen(
     onBack: () -> Unit,
     onPlayerEnabledChange: (String, Boolean) -> Unit,
     onFavoriteChange: (String, Boolean) -> Unit,
+    onWidgetActionChange: (String, PlayerAction, Boolean) -> Unit,
     onForget: (String) -> Unit,
 ) {
+    var showLegend by rememberSaveable { mutableStateOf(false) }
     AppTheme {
-        Scaffold(containerColor = colorScheme.surfaceContainer) { padding ->
+        Scaffold(containerColor = pageBackground) { padding ->
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -96,6 +115,10 @@ fun PlayersScreen(
                                 style = typography.bodySmall
                             )
                             Text(
+                                stringResource(R.string.settings_players_actions),
+                                style = typography.bodySmall
+                            )
+                            Text(
                                 stringResource(R.string.settings_players_connected),
                                 style = typography.bodySmall
                             )
@@ -111,8 +134,29 @@ fun PlayersScreen(
                 }
                 items(players, key = { it.packageName }) { player ->
                     ForgettablePlayer(player, onForget) {
-                        PlayerRow(player, onPlayerEnabledChange, onFavoriteChange)
+                        PlayerRow(
+                            player,
+                            onPlayerEnabledChange,
+                            onFavoriteChange,
+                            onWidgetActionChange
+                        )
                     }
+                }
+                if (players.any { it.actions.isNotEmpty() }) {
+                    item {
+                        OutlinedButton(
+                            onClick = { showLegend = true },
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) {
+                            Text(stringResource(R.string.settings_players_legend_show))
+                        }
+                    }
+                }
+            }
+            if (showLegend) {
+                // Players are already sorted by name.
+                ButtonLegendDialog(players.filter { it.actions.isNotEmpty() }) {
+                    showLegend = false
                 }
             }
         }
@@ -174,10 +218,11 @@ private fun PlayerRow(
     player: PlayerOption,
     onEnabledChange: (String, Boolean) -> Unit,
     onFavoriteChange: (String, Boolean) -> Unit,
+    onWidgetActionChange: (String, PlayerAction, Boolean) -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLowest),
+        colors = CardDefaults.cardColors(containerColor = cardBackground),
     ) {
         Row(
             modifier = Modifier
@@ -230,20 +275,160 @@ private fun PlayerRow(
             Spacer(Modifier.width(8.dp))
             Switch(checked = !player.isIgnored, onCheckedChange = null)
         }
+        if (player.actions.isNotEmpty()) {
+            WidgetActionChooser(player, onWidgetActionChange)
+        }
     }
 }
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun WidgetActionChooser(
+    player: PlayerOption,
+    onWidgetActionChange: (String, PlayerAction, Boolean) -> Unit,
+) {
+    val enabled = !player.isIgnored
+    val isFull = player.widgetActions.size >= PlayerActions.MAX_CHOSEN
+    Column(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.settings_players_selectable_icons),
+            style = typography.labelMedium,
+            color = colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            player.actions.forEach { action ->
+                val selected = action in player.widgetActions
+                ActionToggle(
+                    packageName = player.packageName,
+                    action = action,
+                    selected = selected,
+                    enabled = enabled && (selected || !isFull),
+                    onToggle = { onWidgetActionChange(player.packageName, action, it) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionToggle(
+    packageName: String,
+    action: PlayerAction,
+    selected: Boolean,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    val selectedBackground = colorResource(R.color.selected_icon_background)
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (selected) selectedBackground else Color.Transparent)
+            .border(
+                1.dp,
+                if (selected) selectedBackground else colorScheme.outlineVariant,
+                CircleShape
+            )
+            .toggleable(
+                value = selected,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onValueChange = onToggle
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        ActionIcon(
+            packageName,
+            action,
+            tint = when {
+                selected -> colorResource(R.color.selected_icon)
+                enabled -> colorScheme.onSurfaceVariant
+                else -> colorScheme.outlineVariant
+            },
+        )
+    }
+}
+
+@Composable
+private fun ButtonLegendDialog(players: List<PlayerOption>, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_players_legend_close)) }
+        },
+        title = { Text(stringResource(R.string.settings_players_legend_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                players.forEach { player ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            player.label,
+                            style = typography.titleSmall,
+                            color = colorScheme.primary
+                        )
+                        player.actions.forEach { action ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ActionIcon(player.packageName, action)
+                                Spacer(Modifier.width(12.dp))
+                                Text(action.name)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ActionIcon(
+    packageName: String,
+    action: PlayerAction,
+    tint: Color = colorScheme.onSurfaceVariant,
+) {
+    val context = LocalContext.current
+    val sizePx = with(LocalDensity.current) { ACTION_ICON_SIZE.roundToPx() }
+    val icon = remember(packageName, action.icon, sizePx) {
+        AppIcons.resource(context, packageName, action.icon, sizePx)
+    } ?: return
+    Icon(
+        bitmap = icon,
+        contentDescription = action.name,
+        tint = tint,
+        modifier = Modifier.size(ACTION_ICON_SIZE),
+    )
+}
+
+private val ACTION_ICON_SIZE = 24.dp
 
 @Preview(name = "Players", showBackground = true)
 @Composable
 private fun PlayersScreenPreview() {
     PlayersScreen(
         players = listOf(
-            PlayerOption(SPOTIFY_PACKAGE, "Spotify", isIgnored = false, isFavorite = true),
+            PlayerOption(
+                SPOTIFY_PACKAGE,
+                "Spotify",
+                isIgnored = false,
+                isFavorite = true,
+                actions = listOf(PlayerAction("like", "Add to Liked Songs", 0)),
+                widgetActions = listOf(PlayerAction("like", "Add to Liked Songs", 0)),
+            ),
             PlayerOption("com.google.android.youtube", "YouTube", isIgnored = true),
         ),
         onBack = {},
         onPlayerEnabledChange = { _, _ -> },
         onFavoriteChange = { _, _ -> },
+        onWidgetActionChange = { _, _, _ -> },
         onForget = {},
     )
 }
@@ -256,6 +441,7 @@ private fun PlayersScreenAllOffPreview() {
         onBack = {},
         onPlayerEnabledChange = { _, _ -> },
         onFavoriteChange = { _, _ -> },
+        onWidgetActionChange = { _, _, _ -> },
         onForget = {},
     )
 }

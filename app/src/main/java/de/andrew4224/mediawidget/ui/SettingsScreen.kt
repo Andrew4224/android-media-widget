@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -35,12 +37,16 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.andrew4224.mediawidget.AppSettings
+import de.andrew4224.mediawidget.BuildConfig
 import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
 import kotlin.math.roundToInt
@@ -51,10 +57,12 @@ fun SettingsScreen(
     onOpenNotificationSettings: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onProgressIntervalChange: (Int) -> Unit,
+    onOpenPlayerIfNotStartedChange: (Boolean) -> Unit,
+    onCoverColorsChange: (Boolean) -> Unit,
     onOpenPlayers: () -> Unit,
 ) {
     AppTheme {
-        Scaffold(containerColor = colorScheme.surfaceContainer) { padding ->
+        Scaffold(containerColor = pageBackground) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -171,6 +179,30 @@ fun SettingsScreen(
                     }
                 }
 
+                Section(stringResource(R.string.settings_play_title)) {
+                    SwitchRow(
+                        stringResource(R.string.settings_play_open_player),
+                        state.openPlayerIfNotStarted,
+                        onOpenPlayerIfNotStartedChange,
+                    )
+                    Text(
+                        stringResource(R.string.settings_play_open_player_text),
+                        style = typography.bodySmall
+                    )
+                }
+
+                Section(stringResource(R.string.settings_colors_title)) {
+                    SwitchRow(
+                        stringResource(R.string.settings_colors_cover),
+                        state.coverColors,
+                        onCoverColorsChange,
+                    )
+                    Text(
+                        stringResource(R.string.settings_colors_cover_text),
+                        style = typography.bodySmall
+                    )
+                }
+
                 Section(stringResource(R.string.settings_progress_title)) {
                     Text(stringResource(R.string.settings_progress_interval))
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -223,6 +255,13 @@ fun SettingsScreen(
                         Text(stringResource(R.string.settings_howto_text))
                     }
                 }
+
+                Text(
+                    stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+                    style = typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
             }
         }
     }
@@ -235,11 +274,25 @@ private fun cpuLoadPercent(intervalSeconds: Int): Int =
     (REFRESH_CPU_MS / (intervalSeconds * 10f)).roundToInt().coerceAtLeast(1)
 
 @Composable
+private fun SwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
 internal fun SettingsButton(text: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
-            containerColor = colorScheme.primaryContainer,
+            containerColor = buttonBackground,
             contentColor = colorScheme.onPrimaryContainer,
         ),
     ) {
@@ -257,7 +310,7 @@ internal fun SettingsButton(text: String, onClick: () -> Unit) {
 internal fun Section(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerLowest),
+        colors = CardDefaults.cardColors(containerColor = cardBackground),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = typography.titleMedium)
@@ -280,6 +333,21 @@ internal fun AppTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, content = content)
 }
 
+// In light mode the cards are slightly grey instead of pure white, with a darker page behind them.
+internal val pageBackground: Color
+    @Composable get() = if (isSystemInDarkTheme()) colorScheme.surfaceContainer else colorScheme.surfaceContainerHigh
+
+internal val cardBackground: Color
+    @Composable get() = if (isSystemInDarkTheme()) colorScheme.surfaceContainerLowest else colorScheme.surfaceContainerLow
+
+// In light mode primaryContainer is quite pale, so the buttons are mixed a bit towards primary.
+private val buttonBackground: Color
+    @Composable get() = if (isSystemInDarkTheme()) {
+        colorScheme.primaryContainer
+    } else {
+        lerp(colorScheme.primaryContainer, colorScheme.primary, 0.2f)
+    }
+
 internal val typography: Typography
     @Composable get() = MaterialTheme.typography
 
@@ -300,6 +368,8 @@ private fun SettingsScreenPreview() {
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
         onProgressIntervalChange = {},
+        onOpenPlayerIfNotStartedChange = {},
+        onCoverColorsChange = {},
         onOpenPlayers = {},
     )
 }
@@ -312,6 +382,8 @@ private fun SettingsScreenNoAccessPreview() {
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
         onProgressIntervalChange = {},
+        onOpenPlayerIfNotStartedChange = {},
+        onCoverColorsChange = {},
         onOpenPlayers = {},
     )
 }
@@ -331,6 +403,8 @@ private fun SettingsScreenRememberedPreview() {
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
         onProgressIntervalChange = {},
+        onOpenPlayerIfNotStartedChange = {},
+        onCoverColorsChange = {},
         onOpenPlayers = {},
     )
 }
@@ -355,6 +429,8 @@ private fun SettingsScreenWidgetPlacedPreview() {
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
         onProgressIntervalChange = {},
+        onOpenPlayerIfNotStartedChange = {},
+        onCoverColorsChange = {},
         onOpenPlayers = {},
     )
 }

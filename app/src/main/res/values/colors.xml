@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_background">#FF6750A4</color>
+    <color name="launcher_foreground">#FFFFFFFF</color>
+
+    <color name="widget_fallback_background">#FF1DB954</color>
+    <color name="widget_fallback_content">#FF000000</color>
+    <color name="widget_buttons_overlay">#29000000</color>
+    <color name="widget_progress_overlay_light">#14000000</color>
+    <color name="widget_progress_overlay_dark">#1FFFFFFF</color>
+    <color name="widget_content_on_light_cover">#FF000000</color>
+    <color name="widget_content_on_dark_cover">#FFFFFFFF</color>
+    <color name="widget_button_frame_on_light">#59000000</color>
+    <color name="widget_button_frame_on_dark">#59FFFFFF</color>
+    <color name="widget_button_frame">#59000000</color>
+
+    <color name="widget_preview_background">#FFEADDFF</color>
+    <color name="widget_preview_progress">#14000000</color>
+    <color name="widget_preview_cover">#FF8E7CC3</color>
+    <color name="widget_preview_cover_note">#B3FFFFFF</color>
+    <color name="widget_preview_text">#FF21005D</color>
+    <color name="widget_preview_text_secondary">#8021005D</color>
+    <color name="widget_preview_buttons_bar">#29000000</color>
+    <color name="widget_preview_buttons">#FF21005D</color>
+
+    <color name="selected_icon_background">#FF4CAF50</color>
+    <color name="selected_icon">#FF000000</color>
+</resources>

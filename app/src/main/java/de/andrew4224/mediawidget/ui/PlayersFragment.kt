@@ -29,6 +29,7 @@ class PlayersFragment : Fragment() {
                     onBack = { parentFragmentManager.popBackStack() },
                     onPlayerEnabledChange = viewModel::setPlayerEnabled,
                     onFavoriteChange = viewModel::setFavorite,
+                    onWidgetActionChange = viewModel::setWidgetActionEnabled,
                     onForget = viewModel::forget,
                 )
             }

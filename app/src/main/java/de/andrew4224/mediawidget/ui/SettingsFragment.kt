@@ -31,6 +31,8 @@ class SettingsFragment : Fragment() {
                         startActivity(Intent(ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     },
                     onProgressIntervalChange = viewModel::setProgressInterval,
+                    onOpenPlayerIfNotStartedChange = viewModel::setOpenPlayerIfNotStarted,
+                    onCoverColorsChange = viewModel::setCoverColors,
                     onOpenPlayers = {
                         parentFragmentManager.commit {
                             setReorderingAllowed(true)

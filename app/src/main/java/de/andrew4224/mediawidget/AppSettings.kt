@@ -14,6 +14,8 @@ object AppSettings {
     private const val KEY_IGNORED_PLAYERS = "ignored_players"
     private const val KEY_FAVORITE_PLAYER = "favorite_player"
     private const val KEY_SELECTED_PLAYER = "selected_player"
+    private const val KEY_OPEN_PLAYER_IF_NOT_STARTED = "open_player_if_not_started"
+    private const val KEY_COVER_COLORS = "cover_colors"
 
     /** Selectable progress update intervals in seconds; 0 turns the progress off. */
     val PROGRESS_INTERVALS = listOf(0, 1, 2, 3, 5, 10)
@@ -24,6 +26,19 @@ object AppSettings {
 
     fun setProgressInterval(context: Context, seconds: Int) =
         prefs(context).edit { putInt(KEY_PROGRESS_INTERVAL, seconds) }
+
+    /** Whether a play tap opens the player when it still does not play after the second attempt. */
+    fun openPlayerIfNotStarted(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_OPEN_PLAYER_IF_NOT_STARTED, true)
+
+    fun setOpenPlayerIfNotStarted(context: Context, enabled: Boolean) =
+        prefs(context).edit { putBoolean(KEY_OPEN_PLAYER_IF_NOT_STARTED, enabled) }
+
+    /** Whether the widget takes its background color from the cover instead of the system colors. */
+    fun coverColors(context: Context): Boolean = prefs(context).getBoolean(KEY_COVER_COLORS, true)
+
+    fun setCoverColors(context: Context, enabled: Boolean) =
+        prefs(context).edit { putBoolean(KEY_COVER_COLORS, enabled) }
 
     fun knownPlayers(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_KNOWN_PLAYERS, null).orEmpty()

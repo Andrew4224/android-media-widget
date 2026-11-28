@@ -19,15 +19,23 @@ Many media widgets take up at least two rows on the home screen. Media Widget ne
 ## Features
 
 - Cover art, title, artist and playback controls in a single row
+- Long titles scroll so you can read them completely
 - Adapts its layout to the widget size, from 4x1 down to 1x1
 - Opens the player with a tap on the cover or title
 - Picks the active player automatically, preferring your favorite (Spotify by default)
 - Players you don't want can be turned off in the settings and are then ignored
 - Switch between several active players with a button next to the title
+- Shows up to five extra buttons of the player next to the title, e.g. "Add to Liked Songs" in
+  Spotify, chosen per player in the settings
 - Keeps showing the last track after the player has closed – tap play to resume
+- Shows a spinner on the play button while the player is starting
+- Opens the player if playback still hasn't started after the second try (can be turned off in
+  the settings)
+- Keeps the last title while the player briefly sends no track information, e.g. when switching
+  songs
 - Shows the playback progress as a subtle fill behind the widget, with an adjustable update
   interval (1–10 seconds or off)
-- Follows your system colors (Material You)
+- Takes its background color from the album cover, or follows your system colors (Material You)
 - No network access, no tracking
 
 ## Sizes
@@ -37,8 +45,10 @@ The widget can be resized freely and picks the layout that fits:
 | Size                     | Layout                            |
 |--------------------------|-----------------------------------|
 | 4x1 (default) and larger | Cover, title, artist and controls |
-| 1x2, 2x2                 | Title, artist and controls        |
-| 1x1, 2x1                 | Controls only                     |
+| 2x2                      | Title, artist and controls        |
+| 1x2                      | Title, artist and play/pause      |
+| 2x1                      | Controls only                     |
+| 1x1                      | Play/pause only                   |
 
 The exact switch points depend on the cell size of your launcher.
 
@@ -74,6 +84,11 @@ names can differ depending on your device.
   widget shows an open symbol instead, and play opens the shown player before playback starts.
 - When the player has closed, play resumes the last active player on the device, which may not be
   the one shown.
+- Depending on your device and launcher, Android may block opening the player when playback
+  doesn't start, because the app is in the background by then.
+- If the player sends no title for longer, the last title is first faded and then replaced by
+  "Unknown title". Content that never has a title, such as some ads or radio streams, briefly
+  shows the previous title.
 
 ## Building
 

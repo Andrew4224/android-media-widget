@@ -28,6 +28,16 @@ class PlaybackAction : ActionCallback {
             MediaRepository.refreshAndUpdateWidgets(context)
             return
         }
+        if (parameters[COMMAND] == CUSTOM_ACTION) {
+            parameters[ACTION]?.let {
+                MediaSessions.find(context, shownPackage)?.transportControls?.sendCustomAction(
+                    it,
+                    null
+                )
+            }
+            MediaRepository.refreshAndUpdateWidgets(context)
+            return
+        }
         val controller = MediaSessions.find(context, shownPackage)
         when {
             controller != null -> {
@@ -41,7 +51,7 @@ class PlaybackAction : ActionCallback {
                         controls.pause()
                     } else {
                         MediaRepository.startPlayback(context)
-                        PendingPlay.request(controller.packageName)
+                        PendingPlay.request(context, controller.packageName)
                         PendingPlay.startIfReady(listOf(controller))
                     }
                 }
@@ -62,7 +72,7 @@ class PlaybackAction : ActionCallback {
                 }
                 if (keyCode == KEYCODE_MEDIA_PLAY) {
                     MediaRepository.startPlayback(context)
-                    shownPackage?.let(PendingPlay::request)
+                    shownPackage?.let { PendingPlay.request(context, it) }
                 }
                 MediaSessions.dispatchMediaKey(context, keyCode)
             }
@@ -73,9 +83,11 @@ class PlaybackAction : ActionCallback {
     companion object {
         private const val TAG = "PlaybackAction"
         val COMMAND = ActionParameters.Key<String>("command")
+        val ACTION = ActionParameters.Key<String>("action")
         const val PREVIOUS = "previous"
         const val PLAY_PAUSE = "play_pause"
         const val NEXT = "next"
         const val SWITCH_PLAYER = "switch_player"
+        const val CUSTOM_ACTION = "custom_action"
     }
 }

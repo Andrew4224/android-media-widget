@@ -1,6 +1,7 @@
 package de.andrew4224.mediawidget.ui
 
 import de.andrew4224.mediawidget.media.MediaState
+import de.andrew4224.mediawidget.media.PlayerAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -20,6 +21,8 @@ class SettingsViewModelTest {
     private var access = false
     private var widgetPlaced = false
     private var progressInterval = 5
+    private var openPlayerIfNotStarted = true
+    private var coverColors = true
     private val mediaState = MutableStateFlow<MediaState>(MediaState.NoAccess)
     private var refreshMediaCalls = 0
     private var widgetUpdates = 0
@@ -27,12 +30,17 @@ class SettingsViewModelTest {
     private val ignoredPlayers = mutableSetOf<String>()
     private var favoritePlayer: String? = null
     private val appLabels = mutableMapOf<String, String>()
+    private val widgetActions = mutableMapOf<String, List<PlayerAction>>()
 
     private fun createViewModel() = SettingsViewModel(
         checkAccess = { access },
         checkWidget = { widgetPlaced },
         loadProgressInterval = { progressInterval },
         saveProgressInterval = { progressInterval = it },
+        loadOpenPlayerIfNotStarted = { openPlayerIfNotStarted },
+        saveOpenPlayerIfNotStarted = { openPlayerIfNotStarted = it },
+        loadCoverColors = { coverColors },
+        saveCoverColors = { coverColors = it },
         loadPlayers = {
             knownPlayers.map {
                 PlayerOption(
@@ -47,6 +55,7 @@ class SettingsViewModelTest {
             if (ignored) ignoredPlayers += packageName else ignoredPlayers -= packageName
         },
         saveFavoritePlayer = { favoritePlayer = it },
+        saveWidgetActions = { packageName, actions -> widgetActions[packageName] = actions },
         forgetPlayer = { knownPlayers -= it },
         appLabel = { appLabels[it] },
         mediaState = mediaState,
@@ -206,6 +215,32 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `opening the player when playback does not start can be turned off`() = runTest {
+        val viewModel = createViewModel()
+        collect(viewModel)
+        assertTrue(viewModel.uiState.value.openPlayerIfNotStarted)
+
+        viewModel.setOpenPlayerIfNotStarted(false)
+
+        assertFalse(openPlayerIfNotStarted)
+        assertFalse(viewModel.uiState.value.openPlayerIfNotStarted)
+    }
+
+    @Test
+    fun `turning cover colors off saves it and updates widgets`() = runTest {
+        val viewModel = createViewModel()
+        collect(viewModel)
+        assertTrue(viewModel.uiState.value.coverColors)
+
+        viewModel.setCoverColors(false)
+
+        assertFalse(coverColors)
+        assertFalse(viewModel.uiState.value.coverColors)
+        assertEquals(1, refreshMediaCalls)
+        assertEquals(1, widgetUpdates)
+    }
+
+    @Test
     fun `refresh without access change does not update widgets`() = runTest {
         access = true
         val viewModel = createViewModel()
@@ -288,6 +323,20 @@ class SettingsViewModelTest {
 
         assertNull(favoritePlayer)
         assertFalse(viewModel.uiState.value.players.single().isFavorite)
+    }
+
+    @Test
+    fun `choosing a widget button saves it and updates widgets`() = runTest {
+        knownPlayers += "com.spotify.music"
+        val action = PlayerAction("like", "Add to Liked Songs", 1)
+        val viewModel = createViewModel()
+        collect(viewModel)
+
+        viewModel.setWidgetActionEnabled("com.spotify.music", action, enabled = true)
+
+        assertEquals(listOf(action), widgetActions["com.spotify.music"])
+        assertEquals(1, refreshMediaCalls)
+        assertEquals(1, widgetUpdates)
     }
 
     @Test

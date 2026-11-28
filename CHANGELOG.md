@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4] - 2026-11-28
+
+### Added
+
+- If the player still does not play after the second try, the play button opens it. This can be
+  turned off in the settings.
+- The widget background takes the main color of the album cover, with black or white text for
+  contrast. This can be turned off in the settings to use the system colors again.
+- Players that offer extra buttons in their media controls, e.g. "Add to Liked Songs" in Spotify,
+  get selectable icons on the players page. Up to five selected icons are shown next to the title,
+  as many as fit. A button at the bottom of the page opens a legend of what each icon does.
+- Titles that are too long for the widget scroll continuously instead of being cut off.
+- The app version is shown at the bottom of the settings.
+
+### Changed
+
+- Widgets that are only one cell wide (1x1, 1x2) show just play/pause, as the three controls don't
+  fit there.
+- Updated dependencies: Compose BOM 2026.11.01 and Lifecycle 2.11.1.
+
+### Fixed
+
+- The widget keeps the last title instead of showing "Unknown title" while the player briefly has no
+  track information, e.g. when switching songs. If it is still missing at the second update, the
+  title is faded; from the sixth update on, "Unknown title" is shown.
+- The open symbol on the play button always opens the player and starts playback. Before, it only
+  started playback without opening the player if the player still had a session.
+
 ## [0.3.1] - 2026-10-28
 
 ### Added
@@ -103,8 +131,9 @@ First public release.
 - Settings screen showing the notification access status and the detected session.
 - GitHub Actions workflows for CI builds and signed tag releases.
 
-[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.4...HEAD
 
+[0.4]: https://github.com/Andrew4224/android-media-widget/compare/v0.3.1...v0.4
 [0.3.1]: https://github.com/Andrew4224/android-media-widget/compare/v0.3...v0.3.1
 [0.3]: https://github.com/Andrew4224/android-media-widget/compare/v0.2...v0.3
 [0.2]: https://github.com/Andrew4224/android-media-widget/compare/v0.1...v0.2

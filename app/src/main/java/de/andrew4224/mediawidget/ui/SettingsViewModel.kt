@@ -15,6 +15,8 @@ import de.andrew4224.mediawidget.media.MediaListenerService
 import de.andrew4224.mediawidget.media.MediaRepository
 import de.andrew4224.mediawidget.media.MediaSessions
 import de.andrew4224.mediawidget.media.MediaState
+import de.andrew4224.mediawidget.media.PlayerAction
+import de.andrew4224.mediawidget.media.PlayerActions
 import de.andrew4224.mediawidget.widget.MediaWidget
 import de.andrew4224.mediawidget.widget.MediaWidgetReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,9 @@ data class PlayerOption(
     val label: String,
     val isIgnored: Boolean,
     val isFavorite: Boolean = false,
+    /** Extra buttons the player offered last; up to five of them can be shown in the widget. */
+    val actions: List<PlayerAction> = emptyList(),
+    val widgetActions: List<PlayerAction> = emptyList(),
 )
 
 data class SettingsUiState(
@@ -40,6 +45,8 @@ data class SettingsUiState(
     val isRemembered: Boolean = false,
     val hasWidget: Boolean = false,
     val progressInterval: Int = AppSettings.DEFAULT_PROGRESS_INTERVAL,
+    val openPlayerIfNotStarted: Boolean = true,
+    val coverColors: Boolean = true,
     val players: List<PlayerOption> = emptyList(),
 )
 
@@ -49,9 +56,14 @@ class SettingsViewModel(
     private val checkWidget: () -> Boolean,
     loadProgressInterval: () -> Int,
     private val saveProgressInterval: (Int) -> Unit,
+    loadOpenPlayerIfNotStarted: () -> Boolean,
+    private val saveOpenPlayerIfNotStarted: (Boolean) -> Unit,
+    loadCoverColors: () -> Boolean,
+    private val saveCoverColors: (Boolean) -> Unit,
     private val loadPlayers: () -> List<PlayerOption>,
     private val savePlayerIgnored: (String, Boolean) -> Unit,
     private val saveFavoritePlayer: (String?) -> Unit,
+    private val saveWidgetActions: (String, List<PlayerAction>) -> Unit,
     private val forgetPlayer: (String) -> Unit,
     private val appLabel: (String) -> String?,
     mediaState: StateFlow<MediaState>,
@@ -62,6 +74,8 @@ class SettingsViewModel(
     private val hasAccess = MutableStateFlow(checkAccess())
     private val hasWidget = MutableStateFlow(checkWidget())
     private val progressInterval = MutableStateFlow(loadProgressInterval())
+    private val openPlayerIfNotStarted = MutableStateFlow(loadOpenPlayerIfNotStarted())
+    private val coverColors = MutableStateFlow(loadCoverColors())
     private val players = MutableStateFlow(loadPlayers())
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -83,6 +97,8 @@ class SettingsViewModel(
             progressInterval = interval,
             players = playerList,
         )
+    }.combine(combine(openPlayerIfNotStarted, coverColors, ::Pair)) { state, (openPlayer, cover) ->
+        state.copy(openPlayerIfNotStarted = openPlayer, coverColors = cover)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -90,6 +106,8 @@ class SettingsViewModel(
             hasNotificationAccess = hasAccess.value,
             hasWidget = hasWidget.value,
             progressInterval = progressInterval.value,
+            openPlayerIfNotStarted = openPlayerIfNotStarted.value,
+            coverColors = coverColors.value,
             players = players.value,
         ),
     )
@@ -114,11 +132,35 @@ class SettingsViewModel(
         viewModelScope.launch { updateWidgets() }
     }
 
+    fun setOpenPlayerIfNotStarted(enabled: Boolean) {
+        saveOpenPlayerIfNotStarted(enabled)
+        openPlayerIfNotStarted.value = enabled
+    }
+
+    fun setCoverColors(enabled: Boolean) {
+        saveCoverColors(enabled)
+        coverColors.value = enabled
+        refreshMedia()
+        viewModelScope.launch { updateWidgets() }
+    }
+
     fun setPlayerEnabled(packageName: String, enabled: Boolean) =
         changePlayers { savePlayerIgnored(packageName, !enabled) }
 
     fun setFavorite(packageName: String, favorite: Boolean) =
         changePlayers { saveFavoritePlayer(packageName.takeIf { favorite }) }
+
+    fun setWidgetActionEnabled(packageName: String, action: PlayerAction, enabled: Boolean) {
+        val current =
+            players.value.firstOrNull { it.packageName == packageName }?.widgetActions.orEmpty()
+        if (enabled && current.size >= PlayerActions.MAX_CHOSEN) return
+        changePlayers {
+            saveWidgetActions(
+                packageName,
+                if (enabled) current + action else current - action
+            )
+        }
+    }
 
     fun forget(packageName: String) = changePlayers { forgetPlayer(packageName) }
 
@@ -142,11 +184,18 @@ class SettingsViewModel(
                     },
                     loadProgressInterval = { AppSettings.progressInterval(app) },
                     saveProgressInterval = { AppSettings.setProgressInterval(app, it) },
+                    loadOpenPlayerIfNotStarted = { AppSettings.openPlayerIfNotStarted(app) },
+                    saveOpenPlayerIfNotStarted = { AppSettings.setOpenPlayerIfNotStarted(app, it) },
+                    loadCoverColors = { AppSettings.coverColors(app) },
+                    saveCoverColors = { AppSettings.setCoverColors(app, it) },
                     loadPlayers = { loadPlayers(app) },
                     savePlayerIgnored = { packageName, ignored ->
                         AppSettings.setPlayerIgnored(app, packageName, ignored)
                     },
                     saveFavoritePlayer = { AppSettings.setFavoritePlayer(app, it) },
+                    saveWidgetActions = { packageName, actions ->
+                        PlayerActions.choose(app, packageName, actions)
+                    },
                     forgetPlayer = { forgetPlayers(app, listOf(it)) },
                     appLabel = { packageName ->
                         runCatching {
@@ -182,13 +231,18 @@ class SettingsViewModel(
                     label = packageManager.getApplicationLabel(checkNotNull(info)).toString(),
                     isIgnored = packageName in ignored,
                     isFavorite = packageName == favorite,
+                    actions = PlayerActions.known(context, packageName),
+                    widgetActions = PlayerActions.chosen(context, packageName),
                 )
             }.sortedBy { it.label.lowercase() }
         }
 
         private fun forgetPlayers(context: Context, packageNames: List<String>) {
             AppSettings.forgetPlayers(context, packageNames)
-            packageNames.forEach { CoverCache.forget(context, it) }
+            packageNames.forEach {
+                CoverCache.forget(context, it)
+                PlayerActions.forget(context, it)
+            }
         }
     }
 }

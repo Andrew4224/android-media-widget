@@ -8,7 +8,7 @@
     <string name="widget_nothing_playing">Nothing is playing. Tap to open your player.</string>
     <string name="widget_unknown_title">Unknown title</string>
     <!-- Title and artist in one line when the widget is too flat for two. -->
-    <string name="widget_title_artist">%1$s · %2$s</string>
+    <string name="widget_artist_after_title">· %1$s</string>
 
     <string name="cd_cover">Open player</string>
     <string name="cd_previous">Previous</string>
@@ -42,12 +42,23 @@
     <string name="settings_players_forget">Swipe a player to the left to forget it. It shows up again as soon as it is used again. Uninstalled players are removed automatically.</string>
     <string name="settings_players_switch">If several players are active, the widget shows a switch button next to the title.</string>
     <string name="settings_players_forget_action">Forget</string>
+    <string name="settings_players_actions">Some players offer extra buttons, for example to add the song to your liked songs. Tap up to five icons below such a player to show them in the widget next to the title, as many as fit. Selected icons turn green. The button legend at the bottom of this page shows what each icon does. A player\'s icons show up here once it has been used.</string>
+    <string name="settings_players_selectable_icons">Selectable icons</string>
+    <string name="settings_players_legend_show">Show button legend</string>
+    <string name="settings_players_legend_title">Button legend</string>
+    <string name="settings_players_legend_close">Close</string>
     <string name="settings_players_favorite_summary">Favorite: %1$s</string>
     <string name="settings_players_no_favorite">No favorite selected.</string>
     <string name="settings_players_summary">Turned on: %1$d of %2$d</string>
     <string name="settings_manage_players">Manage players</string>
     <string name="cd_back">Back</string>
     <string name="settings_players_all_off">All players are turned off. Turn on at least one player, otherwise the widget cannot show or control anything.</string>
+    <string name="settings_play_title">Play button</string>
+    <string name="settings_play_open_player">Open the player if play does nothing</string>
+    <string name="settings_play_open_player_text">This is about the normal play button (▶) in the widget. It has nothing to do with the open button that replaces play when a turned-off player is connected. A tap on play asks the player to start in the background, without opening it. Some players ignore this, for example when they were closed. If the music still does not play after the second try (about 4 seconds), the player is opened so you can start it there.</string>
+    <string name="settings_colors_title">Widget colors</string>
+    <string name="settings_colors_cover">Use the color of the cover</string>
+    <string name="settings_colors_cover_text">The widget background takes the main color of the current album cover and changes with every song. Text and buttons turn black or white, whichever is easier to read. Without a cover, or when this is turned off, the widget uses your system colors.</string>
     <string name="settings_progress_title">Playback progress</string>
     <string name="settings_progress_interval">Update interval</string>
     <string name="settings_progress_off">Off</string>
@@ -55,6 +66,7 @@
     <string name="settings_progress_cost">Extra CPU load: about %1$d %% of one core while music is playing and the screen is on.</string>
     <string name="settings_progress_cost_off">No extra battery use.</string>
     <string name="settings_progress_text">While music is playing, a subtle fill grows behind the widget from left to right and shows how far the song has played. The widget is only refreshed while your screen is on and unlocked. Each refresh takes about 0.15 s of CPU time (measured on a test device), so shorter intervals move more smoothly but use more battery. 5 s is a good balance.</string>
+    <string name="settings_version">Version %1$s</string>
     <string name="settings_battery_title">Battery optimization</string>
     <string name="settings_battery_text">If the widget sometimes stops updating, Android may be restricting the app in the background. Open the app info, go to \"App battery usage\" and choose \"Unrestricted\". The exact names can differ depending on your device.</string>
     <string name="settings_open_app_info">Open app info</string>

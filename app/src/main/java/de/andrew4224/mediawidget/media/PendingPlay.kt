@@ -1,16 +1,23 @@
 package de.andrew4224.mediawidget.media
 
+import android.content.Context
+import android.content.Intent
 import android.media.session.MediaController
 import android.media.session.PlaybackState.STATE_PLAYING
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
+import de.andrew4224.mediawidget.AppSettings
 import de.andrew4224.mediawidget.media.MediaSessions.isPlaying
+import de.andrew4224.mediawidget.widget.LaunchPlayerActivity
 
 /** Asks a player to play once it has a session and keeps asking until it actually plays. */
 object PendingPlay {
 
+    private const val TAG = "PendingPlay"
     private const val RETRY_MS = 2_000L
+    private const val OPEN_PLAYER_AFTER_MS = 2 * RETRY_MS
 
     private data class Request(val packageName: String, val time: Long)
 
@@ -22,15 +29,26 @@ object PendingPlay {
     @Volatile
     private var retry: Runnable? = null
 
-    fun request(packageName: String) {
+    @Volatile
+    private var openPlayer: Runnable? = null
+
+    fun request(context: Context, packageName: String, openIfStuck: Boolean = true) {
         cancel()
-        request = Request(packageName, SystemClock.elapsedRealtime())
+        val pending = Request(packageName, SystemClock.elapsedRealtime())
+        request = pending
+        if (openIfStuck && AppSettings.openPlayerIfNotStarted(context)) {
+            val appContext = context.applicationContext
+            openPlayer = Runnable { openPlayerIfStuck(appContext, pending) }
+                .also { handler.postDelayed(it, OPEN_PLAYER_AFTER_MS) }
+        }
     }
 
     fun cancel() {
         request = null
         retry?.let(handler::removeCallbacks)
         retry = null
+        openPlayer?.let(handler::removeCallbacks)
+        openPlayer = null
     }
 
     fun startIfReady(controllers: List<MediaController>) {
@@ -50,5 +68,24 @@ object PendingPlay {
         }
         if (!controller.isPlaying()) controller.transportControls.play()
         retry = Runnable { play(pending, controller) }.also { handler.postDelayed(it, RETRY_MS) }
+    }
+
+    private fun openPlayerIfStuck(context: Context, pending: Request) {
+        openPlayer = null
+        if (request !== pending) return
+        val playing = MediaSessions.activeControllers(context).any {
+            it.packageName == pending.packageName && it.playbackState?.state == STATE_PLAYING
+        }
+        if (playing) return
+        Log.i(TAG, "${pending.packageName} did not start playing, opening it")
+        try {
+            context.startActivity(
+                Intent(context, LaunchPlayerActivity::class.java)
+                    .putExtra(LaunchPlayerActivity.PACKAGE.name, pending.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not open ${pending.packageName}", e)
+        }
     }
 }

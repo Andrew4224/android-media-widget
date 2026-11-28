@@ -32,9 +32,7 @@ class LaunchPlayerActivity : Activity() {
         if (play && packageName != null) MediaRepository.startPlayback(this)
         when {
             packageName == null -> startActivity(Intent(this, MainActivity::class.java))
-            play && playSession(packageName) -> Unit
-            launchSession(packageName) -> Unit
-            launchPackage(packageName) -> if (play) PendingPlay.request(packageName)
+            launchSession(packageName) || launchPackage(packageName) -> if (play) play(packageName)
             else -> startActivity(Intent(this, MainActivity::class.java))
         }
         finish()
@@ -43,12 +41,10 @@ class LaunchPlayerActivity : Activity() {
     private fun session(packageName: String) =
         MediaSessions.activeControllers(this).firstOrNull { it.packageName == packageName }
 
-    /** The player got its session back since the widget was drawn, so it can simply play. */
-    private fun playSession(packageName: String): Boolean {
-        val controller = session(packageName) ?: return false
-        PendingPlay.request(packageName)
-        PendingPlay.startIfReady(listOf(controller))
-        return true
+    /** Without a session yet, playback starts as soon as the opened player creates one. */
+    private fun play(packageName: String) {
+        PendingPlay.request(this, packageName, openIfStuck = false)
+        session(packageName)?.let { PendingPlay.startIfReady(listOf(it)) }
     }
 
     private fun launchSession(packageName: String): Boolean {

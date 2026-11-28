@@ -87,7 +87,9 @@ object MediaSessions {
 
     fun readState(context: Context): MediaState {
         if (!hasNotificationAccess(context)) return MediaState.NoAccess
-        val sessions = allActiveControllers(context).map { it.toSession() }
+        val sessions = allActiveControllers(context)
+            .onEach { PlayerActions.remember(context, it) }
+            .map { it.toSession() }
         AppSettings.addKnownPlayers(context, sessions.map { it.packageName })
         val settings = selectionSettings(context)
         val selection = chooseSession(sessions, settings)
@@ -96,8 +98,14 @@ object MediaSessions {
             ?.toState(context, withProgress = AppSettings.progressInterval(context) > 0)
             ?.copy(canSwitchPlayer = selection.canSwitch)
             ?.also { LastTrack.save(context, it) }
+            ?.let { LastTrack.keepTitle(context, it) }
             ?: fallbackState(LastTrack.load(context), selection, settings.ignored)
-        return StartingPlayback.apply(state)
+        return StartingPlayback.apply(withCoverColor(context, state))
+    }
+
+    private fun withCoverColor(context: Context, state: MediaState): MediaState {
+        if (state !is MediaState.Active || !AppSettings.coverColors(context)) return state
+        return state.copy(coverColor = state.cover?.let(CoverColor::of))
     }
 
     private fun selectionSettings(context: Context) = SelectionSettings(
@@ -141,6 +149,7 @@ object MediaSessions {
             isPlaying = isPlaying(),
             isStarting = playbackState?.state.let { it == STATE_BUFFERING || it == STATE_CONNECTING },
             progress = if (withProgress) progress() else null,
+            actions = PlayerActions.current(context, this),
         )
     }
 

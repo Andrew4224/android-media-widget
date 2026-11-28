@@ -1,9 +1,15 @@
 package de.andrew4224.mediawidget.widget
 
 import android.content.Context
+import android.graphics.drawable.Icon
+import android.view.View
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -12,11 +18,13 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
@@ -45,11 +53,15 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaListenerService
 import de.andrew4224.mediawidget.media.MediaRepository
 import de.andrew4224.mediawidget.media.MediaState
 import de.andrew4224.mediawidget.ui.MainActivity
+
+/** Glance previews in Android Studio cannot show the embedded track layout, so they get plain text. */
+private val LocalScrollingTitle = staticCompositionLocalOf { false }
 
 class MediaWidget : GlanceAppWidget() {
 
@@ -63,8 +75,10 @@ class MediaWidget : GlanceAppWidget() {
         MediaRepository.refresh(context)
         provideContent {
             val state by MediaRepository.state.collectAsState()
-            WidgetTheme {
-                WidgetContent(state)
+            CompositionLocalProvider(LocalScrollingTitle provides true) {
+                WidgetTheme(coverColor = (state as? MediaState.Active)?.coverColor) {
+                    WidgetContent(state)
+                }
             }
         }
     }
@@ -73,7 +87,7 @@ class MediaWidget : GlanceAppWidget() {
         /** Below this width the cover is hidden. */
         private val MIN_WIDTH_FOR_INFO = 200.dp
 
-        /** Below this width messages are shown as an icon. */
+        /** Below this width messages are shown as an icon and only play/pause is offered. */
         private val MIN_WIDTH_FOR_MESSAGE_TEXT = 100.dp
 
         /** Narrow widgets below this height show only the three buttons. */
@@ -86,6 +100,10 @@ class MediaWidget : GlanceAppWidget() {
         private val MIN_HEIGHT_FOR_STACKED = 64.dp
         private val PADDING = 6.dp
 
+        /** Extra player buttons are only shown as far as this much room stays for the title. */
+        private val MIN_TITLE_WIDTH = 80.dp
+        private val SMALL_BUTTON_SIZE = 28.dp
+
         @Composable
         internal fun WidgetContent(state: MediaState) {
             Box(
@@ -95,11 +113,12 @@ class MediaWidget : GlanceAppWidget() {
                     .cornerRadius(16.dp)
                     .background(primaryContainer),
             ) {
-                val progress = (state as? MediaState.Active)?.progress
+                val active = state as? MediaState.Active
+                val progress = active?.progress
                 if (progress != null) {
                     Box(
                         GlanceModifier.width(LocalSize.current.width * progress).fillMaxHeight()
-                            .background(ProgressOverlay)
+                            .background(progressOverlay(active?.coverColor))
                     ) {}
                 }
                 Box(
@@ -167,7 +186,7 @@ class MediaWidget : GlanceAppWidget() {
                     Buttons(state, GlanceModifier.fillMaxSize())
                 } else {
                     Column(modifier = GlanceModifier.fillMaxSize()) {
-                        TrackInfo(state, open, singleLine = false)
+                        TrackInfo(state, open, singleLine = false, width = size.width - PADDING * 2)
                         Spacer(GlanceModifier.height(4.dp))
                         Buttons(state, GlanceModifier.fillMaxWidth().defaultWeight())
                     }
@@ -181,12 +200,22 @@ class MediaWidget : GlanceAppWidget() {
                 if (size.height < MIN_HEIGHT_FOR_STACKED) {
                     // Very flat widget: one row with text and buttons side by side.
                     Box(modifier = GlanceModifier.defaultWeight().padding(horizontal = 8.dp)) {
-                        TrackInfo(state, open, singleLine = false)
+                        TrackInfo(
+                            state,
+                            open,
+                            singleLine = false,
+                            width = size.width - PADDING * 2 - innerHeight * 4 - 16.dp,
+                        )
                     }
                     Buttons(state, GlanceModifier.width(innerHeight * 3).fillMaxHeight())
                 } else {
                     Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 8.dp)) {
-                        TrackInfo(state, open, singleLine = size.height < MIN_HEIGHT_FOR_TWO_LINES)
+                        TrackInfo(
+                            state,
+                            open,
+                            singleLine = size.height < MIN_HEIGHT_FOR_TWO_LINES,
+                            width = size.width - PADDING * 2 - innerHeight - 8.dp,
+                        )
                         Spacer(GlanceModifier.height(4.dp))
                         Buttons(state, GlanceModifier.fillMaxWidth().defaultWeight())
                     }
@@ -233,63 +262,146 @@ class MediaWidget : GlanceAppWidget() {
         }
 
         @Composable
-        private fun TrackInfo(state: MediaState.Active, open: Action, singleLine: Boolean) {
+        private fun TrackInfo(
+            state: MediaState.Active,
+            open: Action,
+            singleLine: Boolean,
+            width: Dp
+        ) {
             val title = state.title ?: stringResource(R.string.widget_unknown_title)
             val artist = state.artist?.takeIf { it.isNotBlank() }
-            val titleStyle = TextStyle(color = onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            val textColor = if (state.isTitleStale) onPrimaryContainerFaded else onPrimaryContainer
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = GlanceModifier.defaultWeight().clickable(open)) {
-                    if (singleLine) {
-                        Text(
-                            text = if (artist == null) title else stringResource(
-                                R.string.widget_title_artist,
-                                title,
-                                artist
-                            ),
-                            maxLines = 1,
-                            style = titleStyle,
-                        )
-                    } else {
-                        Text(text = title, maxLines = 1, style = titleStyle)
-                        if (artist != null) {
-                            Text(
-                                text = artist,
-                                maxLines = 1,
-                                style = TextStyle(color = onPrimaryContainer, fontSize = 14.sp),
+                Box(modifier = GlanceModifier.defaultWeight().clickable(open)) {
+                    TrackText(title, artist, singleLine, textColor)
+                }
+                val switchWidth = if (state.canSwitchPlayer) SMALL_BUTTON_SIZE else 0.dp
+                val maxActions =
+                    ((width - MIN_TITLE_WIDTH - switchWidth) / SMALL_BUTTON_SIZE).toInt()
+                state.actions.take(maxActions.coerceAtLeast(0)).forEach { action ->
+                    SmallButton(
+                        icon = ImageProvider(
+                            Icon.createWithResource(
+                                state.packageName,
+                                action.icon
                             )
-                        }
-                    }
+                        ),
+                        description = action.name,
+                        onClick = actionRunCallback<PlaybackAction>(
+                            actionParametersOf(
+                                PlaybackAction.COMMAND to PlaybackAction.CUSTOM_ACTION,
+                                PlaybackAction.ACTION to action.id,
+                            ),
+                        ),
+                    )
                 }
                 if (state.canSwitchPlayer) {
-                    Image(
-                        provider = ImageProvider(R.drawable.ic_swap_horiz),
-                        contentDescription = stringResource(R.string.cd_switch_player),
-                        colorFilter = ColorFilter.tint(onPrimaryContainer),
-                        modifier = GlanceModifier
-                            .size(28.dp)
-                            .cornerRadius(14.dp)
-                            .clickable(playback(PlaybackAction.SWITCH_PLAYER))
-                            .padding(4.dp),
+                    SmallButton(
+                        icon = ImageProvider(R.drawable.ic_swap_horiz),
+                        description = stringResource(R.string.cd_switch_player),
+                        onClick = playback(PlaybackAction.SWITCH_PLAYER),
                     )
                 }
             }
         }
 
-        /** The three controls share [modifier]'s area equally; icons scale with it. */
+        /**
+         * Title and artist as a classic layout, because Glance's Text cannot scroll. A too long title
+         * scrolls; only one view can have focus, so the artist stays.
+         */
+        @Composable
+        private fun TrackText(
+            title: String,
+            artist: String?,
+            singleLine: Boolean,
+            color: ColorProvider
+        ) {
+            if (!LocalScrollingTitle.current) {
+                PlainTrackText(title, artist, singleLine, color)
+                return
+            }
+            val context = LocalContext.current
+            val layout =
+                if (singleLine) R.layout.widget_track_one_line else R.layout.widget_track_two_lines
+            val argb = color.getColor(context).toArgb()
+            val views = RemoteViews(context.packageName, layout).apply {
+                setTextViewText(R.id.track_title, title)
+                setTextColor(R.id.track_title, argb)
+                setTextColor(R.id.track_artist, argb)
+                if (artist == null) {
+                    setViewVisibility(R.id.track_artist, View.GONE)
+                } else {
+                    setTextViewText(
+                        R.id.track_artist,
+                        if (singleLine) context.getString(
+                            R.string.widget_artist_after_title,
+                            artist
+                        ) else artist,
+                    )
+                }
+            }
+            AndroidRemoteViews(views, GlanceModifier.fillMaxWidth())
+        }
+
+        @Composable
+        private fun PlainTrackText(
+            title: String,
+            artist: String?,
+            singleLine: Boolean,
+            color: ColorProvider
+        ) {
+            if (singleLine) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        maxLines = 1,
+                        style = titleStyle(color),
+                        modifier = GlanceModifier.defaultWeight()
+                    )
+                    if (artist != null) {
+                        Text(
+                            text = stringResource(R.string.widget_artist_after_title, artist),
+                            maxLines = 1,
+                            style = titleStyle(color),
+                            modifier = GlanceModifier.padding(start = 4.dp),
+                        )
+                    }
+                }
+            } else {
+                Column {
+                    Text(text = title, maxLines = 1, style = titleStyle(color))
+                    if (artist != null) {
+                        Text(
+                            text = artist,
+                            maxLines = 1,
+                            style = TextStyle(color = color, fontSize = 14.sp)
+                        )
+                    }
+                }
+            }
+        }
+
+        private fun titleStyle(color: ColorProvider) =
+            TextStyle(color = color, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+
+        /** The controls share [modifier]'s area equally; icons scale with it. */
         @Composable
         private fun Buttons(state: MediaState.Active, modifier: GlanceModifier) {
+            val onlyPlay = LocalSize.current.width < MIN_WIDTH_FOR_MESSAGE_TEXT
             Row(
-                modifier = modifier.cornerRadius(12.dp).background(DarkenOverlay),
+                modifier = modifier.cornerRadius(12.dp).background(DarkenOverlay).padding(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ControlButton(
-                    R.drawable.ic_skip_previous,
-                    R.string.cd_previous,
-                    playback(PlaybackAction.PREVIOUS)
-                )
+                if (!onlyPlay) {
+                    ControlButton(
+                        R.drawable.ic_skip_previous,
+                        R.string.cd_previous,
+                        playback(PlaybackAction.PREVIOUS)
+                    )
+                }
                 val playAction = if (state.isIgnoredPlayerConnected) {
                     openPlayer(state.packageName, play = true)
                 } else {
@@ -312,11 +424,13 @@ class MediaWidget : GlanceAppWidget() {
 
                     else -> ControlButton(R.drawable.ic_play, R.string.cd_play, playAction)
                 }
-                ControlButton(
-                    R.drawable.ic_skip_next,
-                    R.string.cd_next,
-                    playback(PlaybackAction.NEXT)
-                )
+                if (!onlyPlay) {
+                    ControlButton(
+                        R.drawable.ic_skip_next,
+                        R.string.cd_next,
+                        playback(PlaybackAction.NEXT)
+                    )
+                }
             }
         }
 
@@ -326,16 +440,18 @@ class MediaWidget : GlanceAppWidget() {
                 modifier = GlanceModifier
                     .defaultWeight()
                     .fillMaxHeight()
-                    .cornerRadius(12.dp)
+                    .padding(2.dp)
+                    .cornerRadius(10.dp)
                     .clickable(onClick),
                 contentAlignment = Alignment.Center,
             ) {
+                ButtonFrame()
                 Image(
                     provider = ImageProvider(icon),
                     contentDescription = stringResource(description),
                     colorFilter = ColorFilter.tint(onPrimaryContainer),
                     contentScale = ContentScale.Fit,
-                    modifier = GlanceModifier.fillMaxSize(),
+                    modifier = GlanceModifier.fillMaxSize().padding(4.dp),
                 )
             }
         }
@@ -347,16 +463,48 @@ class MediaWidget : GlanceAppWidget() {
                 modifier = GlanceModifier
                     .defaultWeight()
                     .fillMaxHeight()
-                    .cornerRadius(12.dp)
+                    .padding(2.dp)
+                    .cornerRadius(10.dp)
                     .clickable(onClick)
                     .semantics { contentDescription = description },
                 contentAlignment = Alignment.Center,
             ) {
+                ButtonFrame()
                 CircularProgressIndicator(
                     color = onPrimaryContainer,
                     modifier = GlanceModifier.fillMaxSize().padding(8.dp),
                 )
             }
+        }
+
+        @Composable
+        private fun SmallButton(icon: ImageProvider, description: String, onClick: Action) {
+            Box(
+                modifier = GlanceModifier
+                    .size(SMALL_BUTTON_SIZE)
+                    .padding(1.dp)
+                    .cornerRadius(10.dp)
+                    .clickable(onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                ButtonFrame()
+                Image(
+                    provider = icon,
+                    contentDescription = description,
+                    colorFilter = ColorFilter.tint(onPrimaryContainer),
+                    modifier = GlanceModifier.fillMaxSize().padding(4.dp),
+                )
+            }
+        }
+
+        @Composable
+        private fun ButtonFrame() {
+            Image(
+                provider = ImageProvider(buttonFrame),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = GlanceModifier.fillMaxSize(),
+            )
         }
 
         private fun playback(command: String): Action =

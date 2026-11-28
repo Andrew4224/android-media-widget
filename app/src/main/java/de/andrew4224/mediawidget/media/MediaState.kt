@@ -19,10 +19,16 @@ sealed interface MediaState {
         /** Play was tapped or the player is buffering, but it does not play yet. */
         val isStarting: Boolean = false,
         val isRemembered: Boolean = false,
+        /** The player has no title right now, so [title] is the previous one. */
+        val isTitleStale: Boolean = false,
         /** A turned-off player holds the media keys, so play has to open [packageName] instead. */
         val isIgnoredPlayerConnected: Boolean = false,
         /** More than one allowed player has a session, so the widget offers to switch. */
         val canSwitchPlayer: Boolean = false,
         val progress: Float? = null,
+        /** Widget background taken from [cover], or null for the system colors. */
+        val coverColor: Int? = null,
+        /** Extra buttons of the player chosen in the settings that the player offers right now. */
+        val actions: List<PlayerAction> = emptyList(),
     ) : MediaState
 }
