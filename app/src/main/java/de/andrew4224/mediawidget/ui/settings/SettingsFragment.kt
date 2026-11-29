@@ -1,4 +1,4 @@
-package de.andrew4224.mediawidget.ui
+package de.andrew4224.mediawidget.ui.settings
 
 import android.content.Intent
 import android.net.Uri
@@ -15,12 +15,19 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.commit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.andrew4224.mediawidget.ui.appearance.AppearanceFragment
+import de.andrew4224.mediawidget.ui.playbutton.PlayButtonFragment
+import de.andrew4224.mediawidget.ui.players.PlayersFragment
 
 class SettingsFragment : Fragment() {
 
     private val viewModel: SettingsViewModel by activityViewModels { SettingsViewModel.Factory }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View =
         ComposeView(requireContext()).apply {
             setViewCompositionStrategy(DisposeOnViewTreeLifecycleDestroyed)
             setContent {
@@ -30,16 +37,9 @@ class SettingsFragment : Fragment() {
                     onOpenNotificationSettings = {
                         startActivity(Intent(ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     },
-                    onProgressIntervalChange = viewModel::setProgressInterval,
-                    onOpenPlayerAfterChange = viewModel::setOpenPlayerAfter,
-                    onCoverColorsChange = viewModel::setCoverColors,
-                    onOpenPlayers = {
-                        parentFragmentManager.commit {
-                            setReorderingAllowed(true)
-                            replace(android.R.id.content, PlayersFragment())
-                            addToBackStack(null)
-                        }
-                    },
+                    onOpenPlayers = { openPage(PlayersFragment()) },
+                    onOpenPlayButton = { openPage(PlayButtonFragment()) },
+                    onOpenAppearance = { openPage(AppearanceFragment()) },
                     onOpenAppInfo = {
                         startActivity(
                             Intent(
@@ -51,6 +51,14 @@ class SettingsFragment : Fragment() {
                 )
             }
         }
+
+    private fun openPage(page: Fragment) {
+        parentFragmentManager.commit {
+            setReorderingAllowed(true)
+            replace(android.R.id.content, page)
+            addToBackStack(null)
+        }
+    }
 
     override fun onResume() {
         super.onResume()

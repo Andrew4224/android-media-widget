@@ -1,4 +1,4 @@
-package de.andrew4224.mediawidget.ui
+package de.andrew4224.mediawidget.ui.players
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,7 +26,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -59,6 +58,13 @@ import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
 import de.andrew4224.mediawidget.media.PlayerAction
 import de.andrew4224.mediawidget.media.PlayerActions
+import de.andrew4224.mediawidget.ui.common.AppTheme
+import de.andrew4224.mediawidget.ui.common.PageHeader
+import de.andrew4224.mediawidget.ui.common.cardBackground
+import de.andrew4224.mediawidget.ui.common.colorScheme
+import de.andrew4224.mediawidget.ui.common.pageBackground
+import de.andrew4224.mediawidget.ui.common.typography
+import de.andrew4224.mediawidget.ui.settings.PlayerOption
 import kotlinx.coroutines.launch
 
 @Composable
@@ -80,23 +86,7 @@ fun PlayersScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_arrow_back),
-                                contentDescription = stringResource(R.string.cd_back),
-                                tint = colorScheme.primary,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.settings_players_title),
-                            style = typography.headlineMedium,
-                            color = colorScheme.primary,
-                        )
-                    }
-                }
+                item { PageHeader(stringResource(R.string.settings_players_title), onBack) }
                 item {
                     Column(
                         modifier = Modifier.padding(vertical = 8.dp),

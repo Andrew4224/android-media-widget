@@ -266,7 +266,7 @@ class MediaWidget : GlanceAppWidget() {
             val description = stringResource(R.string.cd_cover)
             Box(
                 modifier = GlanceModifier.size(size).cornerRadius(12.dp).clickable(open),
-                contentAlignment = Alignment.BottomEnd,
+                contentAlignment = Alignment.Center,
             ) {
                 if (state.cover != null) {
                     Image(
@@ -282,18 +282,6 @@ class MediaWidget : GlanceAppWidget() {
                         colorFilter = ColorFilter.tint(onPrimaryContainer),
                         modifier = GlanceModifier.fillMaxSize().background(DarkenOverlay)
                             .padding(size / 4),
-                    )
-                }
-                if (state.isIgnoredPlayerConnected) {
-                    Image(
-                        provider = ImageProvider(R.drawable.ic_open_in_new),
-                        contentDescription = stringResource(R.string.cd_other_player_connected),
-                        colorFilter = ColorFilter.tint(onPrimaryContainer),
-                        modifier = GlanceModifier
-                            .size(size / 3)
-                            .cornerRadius(8.dp)
-                            .background(primaryContainer)
-                            .padding(size / 18),
                     )
                 }
             }

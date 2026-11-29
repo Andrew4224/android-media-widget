@@ -2,6 +2,7 @@ package de.andrew4224.mediawidget.media
 
 import android.content.Context
 import androidx.glance.appwidget.updateAll
+import de.andrew4224.mediawidget.AppSettings
 import de.andrew4224.mediawidget.widget.MediaWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,11 +50,12 @@ object MediaRepository {
     /** Shows the spinner on the play button until the player plays or [StartingPlayback] gives up. */
     fun startPlayback(context: Context) {
         val appContext = context.applicationContext
-        StartingPlayback.start()
+        val timeoutMs = AppSettings.retryDuration(appContext) * 1_000L
+        StartingPlayback.start(timeoutMs)
         synchronized(this) {
             startTimeoutUpdate?.cancel()
             startTimeoutUpdate = scope.launch {
-                delay((StartingPlayback.TIMEOUT_MS + UPDATE_DEBOUNCE_MS).milliseconds)
+                delay((timeoutMs + UPDATE_DEBOUNCE_MS).milliseconds)
                 refreshAndUpdateWidgets(appContext)
             }
         }

@@ -1,4 +1,4 @@
-package de.andrew4224.mediawidget.ui
+package de.andrew4224.mediawidget.ui.players
 
 import android.content.Context
 import android.util.LruCache

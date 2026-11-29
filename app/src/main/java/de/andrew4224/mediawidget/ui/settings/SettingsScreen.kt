@@ -1,65 +1,45 @@
-package de.andrew4224.mediawidget.ui
+package de.andrew4224.mediawidget.ui.settings
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
-import android.os.Build.VERSION.SDK_INT
-import android.os.Build.VERSION_CODES.S
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import de.andrew4224.mediawidget.AppSettings
 import de.andrew4224.mediawidget.BuildConfig
 import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
-import kotlin.math.roundToInt
+import de.andrew4224.mediawidget.ui.common.AppTheme
+import de.andrew4224.mediawidget.ui.common.Section
+import de.andrew4224.mediawidget.ui.common.SettingsButton
+import de.andrew4224.mediawidget.ui.common.colorScheme
+import de.andrew4224.mediawidget.ui.common.pageBackground
+import de.andrew4224.mediawidget.ui.common.typography
+import de.andrew4224.mediawidget.ui.players.AllPlayersOffWarning
 
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
     onOpenNotificationSettings: () -> Unit,
     onOpenAppInfo: () -> Unit,
-    onProgressIntervalChange: (Int) -> Unit,
-    onOpenPlayerAfterChange: (Int) -> Unit,
-    onCoverColorsChange: (Boolean) -> Unit,
     onOpenPlayers: () -> Unit,
+    onOpenPlayButton: () -> Unit,
+    onOpenAppearance: () -> Unit,
 ) {
     AppTheme {
         Scaffold(containerColor = pageBackground) { padding ->
@@ -92,7 +72,10 @@ fun SettingsScreen(
                             if (state.hasNotificationAccess) R.string.settings_access_granted else R.string.settings_access_missing,
                         ),
                     )
-                    Text(stringResource(R.string.settings_access_reason), style = typography.bodySmall)
+                    Text(
+                        stringResource(R.string.settings_access_reason),
+                        style = typography.bodySmall
+                    )
                     Text(
                         stringResource(
                             if (state.hasNotificationAccess) R.string.settings_access_revoke else R.string.settings_access_restricted,
@@ -180,52 +163,52 @@ fun SettingsScreen(
                 }
 
                 Section(stringResource(R.string.settings_play_title)) {
-                    Text(stringResource(R.string.settings_play_open_player))
-                    SecondsChoice(
-                        AppSettings.OPEN_PLAYER_DELAYS,
-                        state.openPlayerAfter,
-                        onOpenPlayerAfterChange
+                    Text(
+                        stringResource(
+                            R.string.settings_play_summary,
+                            state.retryInterval,
+                            state.retryDuration,
+                        ),
                     )
                     Text(
-                        stringResource(R.string.settings_play_open_player_text),
-                        style = typography.bodySmall
+                        if (state.openPlayerAfter == 0) {
+                            stringResource(R.string.settings_play_summary_no_open)
+                        } else {
+                            stringResource(
+                                R.string.settings_play_summary_open,
+                                state.openPlayerAfter
+                            )
+                        },
+                    )
+                    SettingsButton(
+                        stringResource(R.string.settings_play_open_page),
+                        onOpenPlayButton
                     )
                 }
 
-                Section(stringResource(R.string.settings_colors_title)) {
-                    SwitchRow(
-                        stringResource(R.string.settings_colors_cover),
-                        state.coverColors,
-                        onCoverColorsChange,
-                    )
+                Section(stringResource(R.string.settings_appearance_title)) {
                     Text(
-                        stringResource(R.string.settings_colors_cover_text),
-                        style = typography.bodySmall
-                    )
-                }
-
-                Section(stringResource(R.string.settings_progress_title)) {
-                    Text(stringResource(R.string.settings_progress_interval))
-                    SecondsChoice(
-                        AppSettings.PROGRESS_INTERVALS,
-                        state.progressInterval,
-                        onProgressIntervalChange
+                        stringResource(
+                            if (state.coverColors) {
+                                R.string.settings_appearance_summary_cover
+                            } else {
+                                R.string.settings_appearance_summary_system
+                            },
+                        ),
                     )
                     Text(
                         if (state.progressInterval == 0) {
-                            stringResource(R.string.settings_progress_cost_off)
+                            stringResource(R.string.settings_appearance_summary_progress_off)
                         } else {
                             stringResource(
-                                R.string.settings_progress_cost,
-                                cpuLoadPercent(state.progressInterval)
+                                R.string.settings_appearance_summary_progress,
+                                state.progressInterval,
                             )
                         },
-                        style = typography.bodySmall,
-                        color = colorScheme.primary,
                     )
-                    Text(
-                        stringResource(R.string.settings_progress_text),
-                        style = typography.bodySmall
+                    SettingsButton(
+                        stringResource(R.string.settings_appearance_open_page),
+                        onOpenAppearance
                     )
                 }
 
@@ -251,117 +234,6 @@ fun SettingsScreen(
     }
 }
 
-// Measured on a test device: CPU time of app, launcher and system per widget refresh.
-private const val REFRESH_CPU_MS = 156
-
-private fun cpuLoadPercent(intervalSeconds: Int): Int =
-    (REFRESH_CPU_MS / (intervalSeconds * 10f)).roundToInt().coerceAtLeast(1)
-
-/** One segmented row of second values; 0 is shown as "Off". */
-@Composable
-private fun SecondsChoice(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, seconds ->
-            SegmentedButton(
-                selected = selected == seconds,
-                onClick = { onSelect(seconds) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                icon = {},
-            ) {
-                Text(
-                    if (seconds == 0) {
-                        stringResource(R.string.settings_off)
-                    } else {
-                        stringResource(R.string.settings_seconds, seconds)
-                    },
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
-@Composable
-internal fun SettingsButton(text: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = buttonBackground,
-            contentColor = colorScheme.onPrimaryContainer,
-        ),
-    ) {
-        Text(text)
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Icon(
-            painter = painterResource(R.drawable.ic_arrow_forward),
-            contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.IconSize),
-        )
-    }
-}
-
-@Composable
-internal fun Section(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = cardBackground),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = typography.titleMedium)
-            content()
-        }
-    }
-}
-
-@Composable
-internal fun AppTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val colors = when {
-        SDK_INT >= S -> {
-            val context = LocalContext.current
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colorScheme = colors, content = content)
-}
-
-// In light mode the cards are slightly grey instead of pure white, with a darker page behind them.
-internal val pageBackground: Color
-    @Composable get() = if (isSystemInDarkTheme()) colorScheme.surfaceContainer else colorScheme.surfaceContainerHigh
-
-internal val cardBackground: Color
-    @Composable get() = if (isSystemInDarkTheme()) colorScheme.surfaceContainerLowest else colorScheme.surfaceContainerLow
-
-// In light mode primaryContainer is quite pale, so the buttons are mixed a bit towards primary.
-private val buttonBackground: Color
-    @Composable get() = if (isSystemInDarkTheme()) {
-        colorScheme.primaryContainer
-    } else {
-        lerp(colorScheme.primaryContainer, colorScheme.primary, 0.2f)
-    }
-
-internal val typography: Typography
-    @Composable get() = MaterialTheme.typography
-
-internal val colorScheme: ColorScheme
-    @Composable get() = MaterialTheme.colorScheme
-
 @Preview(name = "Access granted", showBackground = true)
 @Composable
 private fun SettingsScreenPreview() {
@@ -375,10 +247,9 @@ private fun SettingsScreenPreview() {
         ),
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
-        onProgressIntervalChange = {},
-        onOpenPlayerAfterChange = {},
-        onCoverColorsChange = {},
         onOpenPlayers = {},
+        onOpenPlayButton = {},
+        onOpenAppearance = {},
     )
 }
 
@@ -389,10 +260,9 @@ private fun SettingsScreenNoAccessPreview() {
         state = SettingsUiState(hasNotificationAccess = false),
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
-        onProgressIntervalChange = {},
-        onOpenPlayerAfterChange = {},
-        onCoverColorsChange = {},
         onOpenPlayers = {},
+        onOpenPlayButton = {},
+        onOpenAppearance = {},
     )
 }
 
@@ -410,10 +280,9 @@ private fun SettingsScreenRememberedPreview() {
         ),
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
-        onProgressIntervalChange = {},
-        onOpenPlayerAfterChange = {},
-        onCoverColorsChange = {},
         onOpenPlayers = {},
+        onOpenPlayButton = {},
+        onOpenAppearance = {},
     )
 }
 
@@ -436,9 +305,8 @@ private fun SettingsScreenWidgetPlacedPreview() {
         ),
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
-        onProgressIntervalChange = {},
-        onOpenPlayerAfterChange = {},
-        onCoverColorsChange = {},
         onOpenPlayers = {},
+        onOpenPlayButton = {},
+        onOpenAppearance = {},
     )
 }

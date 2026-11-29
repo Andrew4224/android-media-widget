@@ -4,8 +4,9 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.commit
+import de.andrew4224.mediawidget.ui.settings.SettingsFragment
 
-/** Hosts [SettingsFragment] and its [PlayersFragment] subpage. */
+/** Hosts [SettingsFragment] and its sub pages. */
 class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {

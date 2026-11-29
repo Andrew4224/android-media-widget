@@ -15,6 +15,8 @@ object AppSettings {
     private const val KEY_FAVORITE_PLAYER = "favorite_player"
     private const val KEY_SELECTED_PLAYER = "selected_player"
     private const val KEY_OPEN_PLAYER_AFTER = "open_player_after"
+    private const val KEY_RETRY_DURATION = "retry_duration"
+    private const val KEY_RETRY_INTERVAL = "retry_interval"
     private const val KEY_OPEN_PLAYER_IF_NOT_STARTED = "open_player_if_not_started"
     private const val KEY_COVER_COLORS = "cover_colors"
 
@@ -25,6 +27,14 @@ object AppSettings {
     /** Seconds after a play tap until the player is opened if it still does not play; 0 turns it off. */
     val OPEN_PLAYER_DELAYS = listOf(0, 2, 4, 6, 8, 10)
     const val DEFAULT_OPEN_PLAYER_AFTER = 4
+
+    /** Seconds the widget keeps asking the player to play after a tap; never shorter than the longest open delay. */
+    val RETRY_DURATIONS = listOf(10, 15, 20, 30, 45, 60)
+    const val DEFAULT_RETRY_DURATION = 15
+
+    /** Seconds between two requests to play while the widget keeps trying. */
+    val RETRY_INTERVALS = listOf(1, 2, 3, 4, 5)
+    const val DEFAULT_RETRY_INTERVAL = 2
 
     fun progressInterval(context: Context): Int =
         prefs(context).getInt(KEY_PROGRESS_INTERVAL, DEFAULT_PROGRESS_INTERVAL)
@@ -51,6 +61,18 @@ object AppSettings {
 
     fun setCoverColors(context: Context, enabled: Boolean) =
         prefs(context).edit { putBoolean(KEY_COVER_COLORS, enabled) }
+
+    fun retryDuration(context: Context): Int =
+        prefs(context).getInt(KEY_RETRY_DURATION, DEFAULT_RETRY_DURATION)
+
+    fun setRetryDuration(context: Context, seconds: Int) =
+        prefs(context).edit { putInt(KEY_RETRY_DURATION, seconds) }
+
+    fun retryInterval(context: Context): Int =
+        prefs(context).getInt(KEY_RETRY_INTERVAL, DEFAULT_RETRY_INTERVAL)
+
+    fun setRetryInterval(context: Context, seconds: Int) =
+        prefs(context).edit { putInt(KEY_RETRY_INTERVAL, seconds) }
 
     fun knownPlayers(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_KNOWN_PLAYERS, null).orEmpty()

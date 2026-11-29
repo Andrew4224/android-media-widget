@@ -16,9 +16,8 @@ import de.andrew4224.mediawidget.widget.LaunchPlayerActivity
 object PendingPlay {
 
     private const val TAG = "PendingPlay"
-    private const val RETRY_MS = 2_000L
 
-    private data class Request(val packageName: String, val time: Long)
+    private data class Request(val packageName: String, val time: Long, val retryMs: Long)
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -33,7 +32,11 @@ object PendingPlay {
 
     fun request(context: Context, packageName: String, openIfStuck: Boolean = true) {
         cancel()
-        val pending = Request(packageName, SystemClock.elapsedRealtime())
+        val pending = Request(
+            packageName,
+            SystemClock.elapsedRealtime(),
+            AppSettings.retryInterval(context) * 1_000L,
+        )
         request = pending
         val openAfter = AppSettings.openPlayerAfter(context)
         if (openIfStuck && openAfter > 0) {
@@ -60,14 +63,15 @@ object PendingPlay {
     private fun play(pending: Request, controller: MediaController) {
         if (request !== pending) return
         retry?.let(handler::removeCallbacks)
-        if (SystemClock.elapsedRealtime() - pending.time > StartingPlayback.TIMEOUT_MS ||
+        if (SystemClock.elapsedRealtime() - pending.time > StartingPlayback.timeoutMs ||
             controller.playbackState?.state == STATE_PLAYING
         ) {
             cancel()
             return
         }
         if (!controller.isPlaying()) controller.transportControls.play()
-        retry = Runnable { play(pending, controller) }.also { handler.postDelayed(it, RETRY_MS) }
+        retry =
+            Runnable { play(pending, controller) }.also { handler.postDelayed(it, pending.retryMs) }
     }
 
     private fun openPlayerIfStuck(context: Context, pending: Request) {

@@ -1,4 +1,4 @@
-package de.andrew4224.mediawidget.ui
+package de.andrew4224.mediawidget.ui.players
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLif
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.andrew4224.mediawidget.ui.settings.SettingsViewModel
 
 class PlayersFragment : Fragment() {
 

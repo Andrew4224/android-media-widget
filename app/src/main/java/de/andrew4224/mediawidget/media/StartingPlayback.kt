@@ -1,6 +1,8 @@
 package de.andrew4224.mediawidget.media
 
 import android.os.SystemClock
+import de.andrew4224.mediawidget.AppSettings
+import de.andrew4224.mediawidget.media.StartingPlayback.start
 
 /**
  * Remembers a play tap until a player actually plays, so the widget can show a spinner meanwhile,
@@ -8,7 +10,10 @@ import android.os.SystemClock
  */
 object StartingPlayback {
 
-    const val TIMEOUT_MS = 15_000L
+    /** How long the current play tap is retried, set with each [start]. */
+    @Volatile
+    var timeoutMs = AppSettings.DEFAULT_RETRY_DURATION * 1_000L
+        private set
 
     @Volatile
     private var since: Long? = null
@@ -19,7 +24,8 @@ object StartingPlayback {
     @Volatile
     private var failedPackage: String? = null
 
-    fun start() {
+    fun start(timeoutMs: Long) {
+        this.timeoutMs = timeoutMs
         since = SystemClock.elapsedRealtime()
         failedPackage = null
     }
@@ -44,7 +50,7 @@ object StartingPlayback {
 
     private fun isActive(): Boolean {
         val start = since ?: return false
-        if (SystemClock.elapsedRealtime() - start <= TIMEOUT_MS) return true
+        if (SystemClock.elapsedRealtime() - start <= timeoutMs) return true
         failedPackage = startingPackage
         stop()
         return false

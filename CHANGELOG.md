@@ -7,19 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.4.1] - 2026-11-29
+## [0.5] - 2026-11-29
 
 ### Added
 
-- If a tap on play still has not started the player after 15 seconds, the play button shows the
-  open symbol. A tap on it opens the player and starts playback. The normal play button returns as
-  soon as the player plays again.
+- If a tap on play still has not started the player when the widget stops trying, the play button
+  shows the open symbol. A tap on it opens the player and starts playback. The normal play button
+  returns as soon as the player plays again.
+- How long the widget keeps trying to start playback after a tap on play (10, 15, 20, 30, 45 or 60
+  seconds, default 15) and how often it asks the player to play meanwhile (every 1 to 5 seconds,
+  default 2) can be chosen in the settings.
 
 ### Changed
 
 - The time until the player is opened when a tap on play does nothing can now be chosen in the
   settings (2, 4, 6, 8 or 10 seconds, default 4) instead of only turning it on or off. If it was
   turned off in 0.4, it stays off.
+- The open symbol on the cover is gone; a turned-off player is only indicated by the open symbol on
+  the play button.
+- The settings for the play button and for the appearance (cover colors, playback progress) moved to
+  their own pages; the main settings page only shows a short summary of them.
 
 ### Fixed
 
@@ -150,9 +157,9 @@ First public release.
 - Settings screen showing the notification access status and the detected session.
 - GitHub Actions workflows for CI builds and signed tag releases.
 
-[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.5...HEAD
 
-[0.4.1]: https://github.com/Andrew4224/android-media-widget/compare/v0.4...v0.4.1
+[0.5]: https://github.com/Andrew4224/android-media-widget/compare/v0.4...v0.5
 [0.4]: https://github.com/Andrew4224/android-media-widget/compare/v0.3.1...v0.4
 [0.3.1]: https://github.com/Andrew4224/android-media-widget/compare/v0.3...v0.3.1
 [0.3]: https://github.com/Andrew4224/android-media-widget/compare/v0.2...v0.3

@@ -1,7 +1,8 @@
-package de.andrew4224.mediawidget.ui
+package de.andrew4224.mediawidget.ui.settings
 
 import de.andrew4224.mediawidget.media.MediaState
 import de.andrew4224.mediawidget.media.PlayerAction
+import de.andrew4224.mediawidget.ui.MainDispatcherRule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -22,6 +23,8 @@ class SettingsViewModelTest {
     private var widgetPlaced = false
     private var progressInterval = 5
     private var openPlayerAfter = 4
+    private var retryDuration = 15
+    private var retryInterval = 2
     private var coverColors = true
     private val mediaState = MutableStateFlow<MediaState>(MediaState.NoAccess)
     private var refreshMediaCalls = 0
@@ -39,6 +42,10 @@ class SettingsViewModelTest {
         saveProgressInterval = { progressInterval = it },
         loadOpenPlayerAfter = { openPlayerAfter },
         saveOpenPlayerAfter = { openPlayerAfter = it },
+        loadRetryDuration = { retryDuration },
+        saveRetryDuration = { retryDuration = it },
+        loadRetryInterval = { retryInterval },
+        saveRetryInterval = { retryInterval = it },
         loadCoverColors = { coverColors },
         saveCoverColors = { coverColors = it },
         loadPlayers = {
@@ -141,7 +148,8 @@ class SettingsViewModelTest {
     @Test
     fun `session disappears when playback ends`() = runTest {
         access = true
-        mediaState.value = MediaState.Active("com.example.player", "Song", null, null, isPlaying = false)
+        mediaState.value =
+            MediaState.Active("com.example.player", "Song", null, null, isPlaying = false)
         val viewModel = createViewModel()
         collect(viewModel)
 
@@ -238,6 +246,30 @@ class SettingsViewModelTest {
         assertFalse(viewModel.uiState.value.coverColors)
         assertEquals(1, refreshMediaCalls)
         assertEquals(1, widgetUpdates)
+    }
+
+    @Test
+    fun `changing the retry interval saves it`() = runTest {
+        val viewModel = createViewModel()
+        collect(viewModel)
+        assertEquals(2, viewModel.uiState.value.retryInterval)
+
+        viewModel.setRetryInterval(4)
+
+        assertEquals(4, retryInterval)
+        assertEquals(4, viewModel.uiState.value.retryInterval)
+    }
+
+    @Test
+    fun `changing the retry duration saves it`() = runTest {
+        val viewModel = createViewModel()
+        collect(viewModel)
+        assertEquals(15, viewModel.uiState.value.retryDuration)
+
+        viewModel.setRetryDuration(30)
+
+        assertEquals(30, retryDuration)
+        assertEquals(30, viewModel.uiState.value.retryDuration)
     }
 
     @Test

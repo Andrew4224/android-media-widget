@@ -1,4 +1,4 @@
-package de.andrew4224.mediawidget.ui
+package de.andrew4224.mediawidget.ui.settings
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -46,8 +46,17 @@ data class SettingsUiState(
     val hasWidget: Boolean = false,
     val progressInterval: Int = AppSettings.DEFAULT_PROGRESS_INTERVAL,
     val openPlayerAfter: Int = AppSettings.DEFAULT_OPEN_PLAYER_AFTER,
+    val retryDuration: Int = AppSettings.DEFAULT_RETRY_DURATION,
+    val retryInterval: Int = AppSettings.DEFAULT_RETRY_INTERVAL,
     val coverColors: Boolean = true,
     val players: List<PlayerOption> = emptyList(),
+)
+
+private data class PlaySettings(
+    val openPlayerAfter: Int,
+    val retryDuration: Int,
+    val retryInterval: Int,
+    val coverColors: Boolean,
 )
 
 /** Dependencies are passed in as functions so the ViewModel can be unit-tested on the JVM. */
@@ -58,6 +67,10 @@ class SettingsViewModel(
     private val saveProgressInterval: (Int) -> Unit,
     loadOpenPlayerAfter: () -> Int,
     private val saveOpenPlayerAfter: (Int) -> Unit,
+    loadRetryDuration: () -> Int,
+    private val saveRetryDuration: (Int) -> Unit,
+    loadRetryInterval: () -> Int,
+    private val saveRetryInterval: (Int) -> Unit,
     loadCoverColors: () -> Boolean,
     private val saveCoverColors: (Boolean) -> Unit,
     private val loadPlayers: () -> List<PlayerOption>,
@@ -75,6 +88,8 @@ class SettingsViewModel(
     private val hasWidget = MutableStateFlow(checkWidget())
     private val progressInterval = MutableStateFlow(loadProgressInterval())
     private val openPlayerAfter = MutableStateFlow(loadOpenPlayerAfter())
+    private val retryDuration = MutableStateFlow(loadRetryDuration())
+    private val retryInterval = MutableStateFlow(loadRetryInterval())
     private val coverColors = MutableStateFlow(loadCoverColors())
     private val players = MutableStateFlow(loadPlayers())
 
@@ -97,8 +112,22 @@ class SettingsViewModel(
             progressInterval = interval,
             players = playerList,
         )
-    }.combine(combine(openPlayerAfter, coverColors, ::Pair)) { state, (openAfter, cover) ->
-        state.copy(openPlayerAfter = openAfter, coverColors = cover)
+    }.combine(
+        combine(
+            openPlayerAfter,
+            retryDuration,
+            retryInterval,
+            coverColors
+        ) { openAfter, duration, interval, cover ->
+            PlaySettings(openAfter, duration, interval, cover)
+        },
+    ) { state, play ->
+        state.copy(
+            openPlayerAfter = play.openPlayerAfter,
+            retryDuration = play.retryDuration,
+            retryInterval = play.retryInterval,
+            coverColors = play.coverColors,
+        )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -107,6 +136,8 @@ class SettingsViewModel(
             hasWidget = hasWidget.value,
             progressInterval = progressInterval.value,
             openPlayerAfter = openPlayerAfter.value,
+            retryDuration = retryDuration.value,
+            retryInterval = retryInterval.value,
             coverColors = coverColors.value,
             players = players.value,
         ),
@@ -130,6 +161,16 @@ class SettingsViewModel(
         progressInterval.value = seconds
         refreshMedia()
         viewModelScope.launch { updateWidgets() }
+    }
+
+    fun setRetryInterval(seconds: Int) {
+        saveRetryInterval(seconds)
+        retryInterval.value = seconds
+    }
+
+    fun setRetryDuration(seconds: Int) {
+        saveRetryDuration(seconds)
+        retryDuration.value = seconds
     }
 
     fun setOpenPlayerAfter(seconds: Int) {
@@ -186,6 +227,10 @@ class SettingsViewModel(
                     saveProgressInterval = { AppSettings.setProgressInterval(app, it) },
                     loadOpenPlayerAfter = { AppSettings.openPlayerAfter(app) },
                     saveOpenPlayerAfter = { AppSettings.setOpenPlayerAfter(app, it) },
+                    loadRetryDuration = { AppSettings.retryDuration(app) },
+                    saveRetryDuration = { AppSettings.setRetryDuration(app, it) },
+                    loadRetryInterval = { AppSettings.retryInterval(app) },
+                    saveRetryInterval = { AppSettings.setRetryInterval(app, it) },
                     loadCoverColors = { AppSettings.coverColors(app) },
                     saveCoverColors = { AppSettings.setCoverColors(app, it) },
                     loadPlayers = { loadPlayers(app) },
