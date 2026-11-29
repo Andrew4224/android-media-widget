@@ -31,7 +31,7 @@ class SettingsFragment : Fragment() {
                         startActivity(Intent(ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     },
                     onProgressIntervalChange = viewModel::setProgressInterval,
-                    onOpenPlayerIfNotStartedChange = viewModel::setOpenPlayerIfNotStarted,
+                    onOpenPlayerAfterChange = viewModel::setOpenPlayerAfter,
                     onCoverColorsChange = viewModel::setCoverColors,
                     onOpenPlayers = {
                         parentFragmentManager.commit {

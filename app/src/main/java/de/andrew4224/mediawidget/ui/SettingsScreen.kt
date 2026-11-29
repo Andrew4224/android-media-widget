@@ -57,7 +57,7 @@ fun SettingsScreen(
     onOpenNotificationSettings: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onProgressIntervalChange: (Int) -> Unit,
-    onOpenPlayerIfNotStartedChange: (Boolean) -> Unit,
+    onOpenPlayerAfterChange: (Int) -> Unit,
     onCoverColorsChange: (Boolean) -> Unit,
     onOpenPlayers: () -> Unit,
 ) {
@@ -180,10 +180,11 @@ fun SettingsScreen(
                 }
 
                 Section(stringResource(R.string.settings_play_title)) {
-                    SwitchRow(
-                        stringResource(R.string.settings_play_open_player),
-                        state.openPlayerIfNotStarted,
-                        onOpenPlayerIfNotStartedChange,
+                    Text(stringResource(R.string.settings_play_open_player))
+                    SecondsChoice(
+                        AppSettings.OPEN_PLAYER_DELAYS,
+                        state.openPlayerAfter,
+                        onOpenPlayerAfterChange
                     )
                     Text(
                         stringResource(R.string.settings_play_open_player_text),
@@ -205,28 +206,11 @@ fun SettingsScreen(
 
                 Section(stringResource(R.string.settings_progress_title)) {
                     Text(stringResource(R.string.settings_progress_interval))
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        AppSettings.PROGRESS_INTERVALS.forEachIndexed { index, seconds ->
-                            SegmentedButton(
-                                selected = state.progressInterval == seconds,
-                                onClick = { onProgressIntervalChange(seconds) },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index,
-                                    AppSettings.PROGRESS_INTERVALS.size
-                                ),
-                                icon = {},
-                            ) {
-                                Text(
-                                    if (seconds == 0) {
-                                        stringResource(R.string.settings_progress_off)
-                                    } else {
-                                        stringResource(R.string.settings_progress_seconds, seconds)
-                                    },
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
+                    SecondsChoice(
+                        AppSettings.PROGRESS_INTERVALS,
+                        state.progressInterval,
+                        onProgressIntervalChange
+                    )
                     Text(
                         if (state.progressInterval == 0) {
                             stringResource(R.string.settings_progress_cost_off)
@@ -272,6 +256,30 @@ private const val REFRESH_CPU_MS = 156
 
 private fun cpuLoadPercent(intervalSeconds: Int): Int =
     (REFRESH_CPU_MS / (intervalSeconds * 10f)).roundToInt().coerceAtLeast(1)
+
+/** One segmented row of second values; 0 is shown as "Off". */
+@Composable
+private fun SecondsChoice(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, seconds ->
+            SegmentedButton(
+                selected = selected == seconds,
+                onClick = { onSelect(seconds) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                icon = {},
+            ) {
+                Text(
+                    if (seconds == 0) {
+                        stringResource(R.string.settings_off)
+                    } else {
+                        stringResource(R.string.settings_seconds, seconds)
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun SwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
@@ -368,7 +376,7 @@ private fun SettingsScreenPreview() {
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
         onProgressIntervalChange = {},
-        onOpenPlayerIfNotStartedChange = {},
+        onOpenPlayerAfterChange = {},
         onCoverColorsChange = {},
         onOpenPlayers = {},
     )
@@ -382,7 +390,7 @@ private fun SettingsScreenNoAccessPreview() {
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
         onProgressIntervalChange = {},
-        onOpenPlayerIfNotStartedChange = {},
+        onOpenPlayerAfterChange = {},
         onCoverColorsChange = {},
         onOpenPlayers = {},
     )
@@ -403,7 +411,7 @@ private fun SettingsScreenRememberedPreview() {
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
         onProgressIntervalChange = {},
-        onOpenPlayerIfNotStartedChange = {},
+        onOpenPlayerAfterChange = {},
         onCoverColorsChange = {},
         onOpenPlayers = {},
     )
@@ -429,7 +437,7 @@ private fun SettingsScreenWidgetPlacedPreview() {
         onOpenNotificationSettings = {},
         onOpenAppInfo = {},
         onProgressIntervalChange = {},
-        onOpenPlayerIfNotStartedChange = {},
+        onOpenPlayerAfterChange = {},
         onCoverColorsChange = {},
         onOpenPlayers = {},
     )

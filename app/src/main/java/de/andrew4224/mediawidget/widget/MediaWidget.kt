@@ -100,6 +100,12 @@ class MediaWidget : GlanceAppWidget() {
         private val MIN_HEIGHT_FOR_STACKED = 64.dp
         private val PADDING = 6.dp
 
+        /** Room kept for title and buttons next to the cover. */
+        private val MIN_WIDTH_BESIDE_COVER = 140.dp
+        private val TALL_TEXT_HEIGHT = 48.dp
+        private val TALL_BUTTONS_HEIGHT = 56.dp
+        private val MIN_TALL_COVER_SIZE = 48.dp
+
         /** Extra player buttons are only shown as far as this much room stays for the title. */
         private val MIN_TITLE_WIDTH = 80.dp
         private val SMALL_BUTTON_SIZE = 28.dp
@@ -194,9 +200,18 @@ class MediaWidget : GlanceAppWidget() {
                 return
             }
             val innerHeight = (size.height - PADDING * 2).coerceAtLeast(24.dp)
+            val innerWidth = size.width - PADDING * 2
+            // Whichever layout gives the bigger cover wins.
+            val sideCover = minOf(innerHeight, innerWidth - 8.dp - MIN_WIDTH_BESIDE_COVER)
+            val tallCover =
+                minOf(innerWidth, innerHeight - TALL_TEXT_HEIGHT - TALL_BUTTONS_HEIGHT - 16.dp)
+            if (tallCover > sideCover) {
+                TallPlayer(state, open, innerWidth, tallCover)
+                return
+            }
             Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                // Square cover over the full inner height, flush left.
-                Cover(state, open, innerHeight)
+                // Square cover, flush left; as tall as the widget unless that leaves too little room beside it.
+                Cover(state, open, sideCover.coerceAtLeast(24.dp))
                 if (size.height < MIN_HEIGHT_FOR_STACKED) {
                     // Very flat widget: one row with text and buttons side by side.
                     Box(modifier = GlanceModifier.defaultWeight().padding(horizontal = 8.dp)) {
@@ -204,7 +219,7 @@ class MediaWidget : GlanceAppWidget() {
                             state,
                             open,
                             singleLine = false,
-                            width = size.width - PADDING * 2 - innerHeight * 4 - 16.dp,
+                            width = innerWidth - sideCover - innerHeight * 3 - 16.dp,
                         )
                     }
                     Buttons(state, GlanceModifier.width(innerHeight * 3).fillMaxHeight())
@@ -214,12 +229,35 @@ class MediaWidget : GlanceAppWidget() {
                             state,
                             open,
                             singleLine = size.height < MIN_HEIGHT_FOR_TWO_LINES,
-                            width = size.width - PADDING * 2 - innerHeight - 8.dp,
+                            width = innerWidth - sideCover - 8.dp,
                         )
                         Spacer(GlanceModifier.height(4.dp))
                         Buttons(state, GlanceModifier.fillMaxWidth().defaultWeight())
                     }
                 }
+            }
+        }
+
+        /** Cover on top, then title and buttons, for widgets too tall to put the cover beside them. */
+        @Composable
+        private fun TallPlayer(
+            state: MediaState.Active,
+            open: Action,
+            innerWidth: Dp,
+            coverSize: Dp
+        ) {
+            Column(
+                modifier = GlanceModifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (coverSize >= MIN_TALL_COVER_SIZE) {
+                    Cover(state, open, coverSize)
+                    Spacer(GlanceModifier.height(8.dp))
+                }
+                TrackInfo(state, open, singleLine = false, width = innerWidth)
+                Spacer(GlanceModifier.height(8.dp))
+                Buttons(state, GlanceModifier.fillMaxWidth().height(TALL_BUTTONS_HEIGHT))
             }
         }
 
@@ -402,7 +440,8 @@ class MediaWidget : GlanceAppWidget() {
                         playback(PlaybackAction.PREVIOUS)
                     )
                 }
-                val playAction = if (state.isIgnoredPlayerConnected) {
+                val opensPlayer = state.isIgnoredPlayerConnected || state.isPlayFailed
+                val playAction = if (opensPlayer) {
                     openPlayer(state.packageName, play = true)
                 } else {
                     playback(PlaybackAction.PLAY_PAUSE)
@@ -410,7 +449,7 @@ class MediaWidget : GlanceAppWidget() {
                 when {
                     state.isStarting -> LoadingButton(playAction)
 
-                    state.isIgnoredPlayerConnected -> ControlButton(
+                    opensPlayer -> ControlButton(
                         R.drawable.ic_open_in_new,
                         R.string.cd_open_and_play,
                         playAction,

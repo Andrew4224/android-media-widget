@@ -45,7 +45,7 @@ data class SettingsUiState(
     val isRemembered: Boolean = false,
     val hasWidget: Boolean = false,
     val progressInterval: Int = AppSettings.DEFAULT_PROGRESS_INTERVAL,
-    val openPlayerIfNotStarted: Boolean = true,
+    val openPlayerAfter: Int = AppSettings.DEFAULT_OPEN_PLAYER_AFTER,
     val coverColors: Boolean = true,
     val players: List<PlayerOption> = emptyList(),
 )
@@ -56,8 +56,8 @@ class SettingsViewModel(
     private val checkWidget: () -> Boolean,
     loadProgressInterval: () -> Int,
     private val saveProgressInterval: (Int) -> Unit,
-    loadOpenPlayerIfNotStarted: () -> Boolean,
-    private val saveOpenPlayerIfNotStarted: (Boolean) -> Unit,
+    loadOpenPlayerAfter: () -> Int,
+    private val saveOpenPlayerAfter: (Int) -> Unit,
     loadCoverColors: () -> Boolean,
     private val saveCoverColors: (Boolean) -> Unit,
     private val loadPlayers: () -> List<PlayerOption>,
@@ -74,7 +74,7 @@ class SettingsViewModel(
     private val hasAccess = MutableStateFlow(checkAccess())
     private val hasWidget = MutableStateFlow(checkWidget())
     private val progressInterval = MutableStateFlow(loadProgressInterval())
-    private val openPlayerIfNotStarted = MutableStateFlow(loadOpenPlayerIfNotStarted())
+    private val openPlayerAfter = MutableStateFlow(loadOpenPlayerAfter())
     private val coverColors = MutableStateFlow(loadCoverColors())
     private val players = MutableStateFlow(loadPlayers())
 
@@ -97,8 +97,8 @@ class SettingsViewModel(
             progressInterval = interval,
             players = playerList,
         )
-    }.combine(combine(openPlayerIfNotStarted, coverColors, ::Pair)) { state, (openPlayer, cover) ->
-        state.copy(openPlayerIfNotStarted = openPlayer, coverColors = cover)
+    }.combine(combine(openPlayerAfter, coverColors, ::Pair)) { state, (openAfter, cover) ->
+        state.copy(openPlayerAfter = openAfter, coverColors = cover)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -106,7 +106,7 @@ class SettingsViewModel(
             hasNotificationAccess = hasAccess.value,
             hasWidget = hasWidget.value,
             progressInterval = progressInterval.value,
-            openPlayerIfNotStarted = openPlayerIfNotStarted.value,
+            openPlayerAfter = openPlayerAfter.value,
             coverColors = coverColors.value,
             players = players.value,
         ),
@@ -132,9 +132,9 @@ class SettingsViewModel(
         viewModelScope.launch { updateWidgets() }
     }
 
-    fun setOpenPlayerIfNotStarted(enabled: Boolean) {
-        saveOpenPlayerIfNotStarted(enabled)
-        openPlayerIfNotStarted.value = enabled
+    fun setOpenPlayerAfter(seconds: Int) {
+        saveOpenPlayerAfter(seconds)
+        openPlayerAfter.value = seconds
     }
 
     fun setCoverColors(enabled: Boolean) {
@@ -184,8 +184,8 @@ class SettingsViewModel(
                     },
                     loadProgressInterval = { AppSettings.progressInterval(app) },
                     saveProgressInterval = { AppSettings.setProgressInterval(app, it) },
-                    loadOpenPlayerIfNotStarted = { AppSettings.openPlayerIfNotStarted(app) },
-                    saveOpenPlayerIfNotStarted = { AppSettings.setOpenPlayerIfNotStarted(app, it) },
+                    loadOpenPlayerAfter = { AppSettings.openPlayerAfter(app) },
+                    saveOpenPlayerAfter = { AppSettings.setOpenPlayerAfter(app, it) },
                     loadCoverColors = { AppSettings.coverColors(app) },
                     saveCoverColors = { AppSettings.setCoverColors(app, it) },
                     loadPlayers = { loadPlayers(app) },

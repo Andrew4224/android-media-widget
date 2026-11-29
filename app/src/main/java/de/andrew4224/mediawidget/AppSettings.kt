@@ -14,6 +14,7 @@ object AppSettings {
     private const val KEY_IGNORED_PLAYERS = "ignored_players"
     private const val KEY_FAVORITE_PLAYER = "favorite_player"
     private const val KEY_SELECTED_PLAYER = "selected_player"
+    private const val KEY_OPEN_PLAYER_AFTER = "open_player_after"
     private const val KEY_OPEN_PLAYER_IF_NOT_STARTED = "open_player_if_not_started"
     private const val KEY_COVER_COLORS = "cover_colors"
 
@@ -21,18 +22,29 @@ object AppSettings {
     val PROGRESS_INTERVALS = listOf(0, 1, 2, 3, 5, 10)
     const val DEFAULT_PROGRESS_INTERVAL = 5
 
+    /** Seconds after a play tap until the player is opened if it still does not play; 0 turns it off. */
+    val OPEN_PLAYER_DELAYS = listOf(0, 2, 4, 6, 8, 10)
+    const val DEFAULT_OPEN_PLAYER_AFTER = 4
+
     fun progressInterval(context: Context): Int =
         prefs(context).getInt(KEY_PROGRESS_INTERVAL, DEFAULT_PROGRESS_INTERVAL)
 
     fun setProgressInterval(context: Context, seconds: Int) =
         prefs(context).edit { putInt(KEY_PROGRESS_INTERVAL, seconds) }
 
-    /** Whether a play tap opens the player when it still does not play after the second attempt. */
-    fun openPlayerIfNotStarted(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_OPEN_PLAYER_IF_NOT_STARTED, true)
+    /** Version 0.4 stored an on/off switch instead, so "off" there becomes 0 here. */
+    fun openPlayerAfter(context: Context): Int {
+        val prefs = prefs(context)
+        val default = if (prefs.getBoolean(
+                KEY_OPEN_PLAYER_IF_NOT_STARTED,
+                true
+            )
+        ) DEFAULT_OPEN_PLAYER_AFTER else 0
+        return prefs.getInt(KEY_OPEN_PLAYER_AFTER, default)
+    }
 
-    fun setOpenPlayerIfNotStarted(context: Context, enabled: Boolean) =
-        prefs(context).edit { putBoolean(KEY_OPEN_PLAYER_IF_NOT_STARTED, enabled) }
+    fun setOpenPlayerAfter(context: Context, seconds: Int) =
+        prefs(context).edit { putInt(KEY_OPEN_PLAYER_AFTER, seconds) }
 
     /** Whether the widget takes its background color from the cover instead of the system colors. */
     fun coverColors(context: Context): Boolean = prefs(context).getBoolean(KEY_COVER_COLORS, true)

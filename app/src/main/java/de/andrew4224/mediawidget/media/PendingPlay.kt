@@ -17,7 +17,6 @@ object PendingPlay {
 
     private const val TAG = "PendingPlay"
     private const val RETRY_MS = 2_000L
-    private const val OPEN_PLAYER_AFTER_MS = 2 * RETRY_MS
 
     private data class Request(val packageName: String, val time: Long)
 
@@ -36,10 +35,11 @@ object PendingPlay {
         cancel()
         val pending = Request(packageName, SystemClock.elapsedRealtime())
         request = pending
-        if (openIfStuck && AppSettings.openPlayerIfNotStarted(context)) {
+        val openAfter = AppSettings.openPlayerAfter(context)
+        if (openIfStuck && openAfter > 0) {
             val appContext = context.applicationContext
             openPlayer = Runnable { openPlayerIfStuck(appContext, pending) }
-                .also { handler.postDelayed(it, OPEN_PLAYER_AFTER_MS) }
+                .also { handler.postDelayed(it, openAfter * 1_000L) }
         }
     }
 

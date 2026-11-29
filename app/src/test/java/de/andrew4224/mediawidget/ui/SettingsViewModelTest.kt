@@ -21,7 +21,7 @@ class SettingsViewModelTest {
     private var access = false
     private var widgetPlaced = false
     private var progressInterval = 5
-    private var openPlayerIfNotStarted = true
+    private var openPlayerAfter = 4
     private var coverColors = true
     private val mediaState = MutableStateFlow<MediaState>(MediaState.NoAccess)
     private var refreshMediaCalls = 0
@@ -37,8 +37,8 @@ class SettingsViewModelTest {
         checkWidget = { widgetPlaced },
         loadProgressInterval = { progressInterval },
         saveProgressInterval = { progressInterval = it },
-        loadOpenPlayerIfNotStarted = { openPlayerIfNotStarted },
-        saveOpenPlayerIfNotStarted = { openPlayerIfNotStarted = it },
+        loadOpenPlayerAfter = { openPlayerAfter },
+        saveOpenPlayerAfter = { openPlayerAfter = it },
         loadCoverColors = { coverColors },
         saveCoverColors = { coverColors = it },
         loadPlayers = {
@@ -218,12 +218,12 @@ class SettingsViewModelTest {
     fun `opening the player when playback does not start can be turned off`() = runTest {
         val viewModel = createViewModel()
         collect(viewModel)
-        assertTrue(viewModel.uiState.value.openPlayerIfNotStarted)
+        assertEquals(4, viewModel.uiState.value.openPlayerAfter)
 
-        viewModel.setOpenPlayerIfNotStarted(false)
+        viewModel.setOpenPlayerAfter(0)
 
-        assertFalse(openPlayerIfNotStarted)
-        assertFalse(viewModel.uiState.value.openPlayerIfNotStarted)
+        assertEquals(0, openPlayerAfter)
+        assertEquals(0, viewModel.uiState.value.openPlayerAfter)
     }
 
     @Test

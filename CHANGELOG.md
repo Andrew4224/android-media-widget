@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-29
+
+### Added
+
+- If a tap on play still has not started the player after 15 seconds, the play button shows the
+  open symbol. A tap on it opens the player and starts playback. The normal play button returns as
+  soon as the player plays again.
+
+### Changed
+
+- The time until the player is opened when a tap on play does nothing can now be chosen in the
+  settings (2, 4, 6, 8 or 10 seconds, default 4) instead of only turning it on or off. If it was
+  turned off in 0.4, it stays off.
+
+### Fixed
+
+- On tall widgets (e.g. 2x3, 2x4, 4x4) the cover no longer pushes the controls out of view. It moves
+  above the title, or gets smaller next to it, whichever leaves the bigger cover.
+
 ## [0.4] - 2026-11-28
 
 ### Added
@@ -131,8 +150,9 @@ First public release.
 - Settings screen showing the notification access status and the detected session.
 - GitHub Actions workflows for CI builds and signed tag releases.
 
-[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.4...HEAD
+[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.4.1...HEAD
 
+[0.4.1]: https://github.com/Andrew4224/android-media-widget/compare/v0.4...v0.4.1
 [0.4]: https://github.com/Andrew4224/android-media-widget/compare/v0.3.1...v0.4
 [0.3.1]: https://github.com/Andrew4224/android-media-widget/compare/v0.3...v0.3.1
 [0.3]: https://github.com/Andrew4224/android-media-widget/compare/v0.2...v0.3

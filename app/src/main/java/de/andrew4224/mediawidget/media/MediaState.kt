@@ -23,6 +23,8 @@ sealed interface MediaState {
         val isTitleStale: Boolean = false,
         /** A turned-off player holds the media keys, so play has to open [packageName] instead. */
         val isIgnoredPlayerConnected: Boolean = false,
+        /** The last play tap did not start [packageName] within the timeout, so play opens it instead. */
+        val isPlayFailed: Boolean = false,
         /** More than one allowed player has a session, so the widget offers to switch. */
         val canSwitchPlayer: Boolean = false,
         val progress: Float? = null,

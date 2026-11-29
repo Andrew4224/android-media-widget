@@ -29,8 +29,8 @@ Many media widgets take up at least two rows on the home screen. Media Widget ne
   Spotify, chosen per player in the settings
 - Keeps showing the last track after the player has closed – tap play to resume
 - Shows a spinner on the play button while the player is starting
-- Opens the player if playback still hasn't started after the second try (can be turned off in
-  the settings)
+- Opens the player if playback still hasn't started after a few seconds (2–10 seconds or off,
+  adjustable in the settings)
 - Keeps the last title while the player briefly sends no track information, e.g. when switching
   songs
 - Shows the playback progress as a subtle fill behind the widget, with an adjustable update
@@ -42,13 +42,14 @@ Many media widgets take up at least two rows on the home screen. Media Widget ne
 
 The widget can be resized freely and picks the layout that fits:
 
-| Size                     | Layout                            |
-|--------------------------|-----------------------------------|
-| 4x1 (default) and larger | Cover, title, artist and controls |
-| 2x2                      | Title, artist and controls        |
-| 1x2                      | Title, artist and play/pause      |
-| 2x1                      | Controls only                     |
-| 1x1                      | Play/pause only                   |
+| Size                | Layout                                         |
+|---------------------|------------------------------------------------|
+| 4x1 (default), 4x2  | Cover, title, artist and controls              |
+| 2x3, 3x3 and larger | Cover on top, below it title, artist, controls |
+| 2x2                 | Title, artist and controls                     |
+| 1x2                 | Title, artist and play/pause                   |
+| 2x1                 | Controls only                                  |
+| 1x1                 | Play/pause only                                |
 
 The exact switch points depend on the cell size of your launcher.
 

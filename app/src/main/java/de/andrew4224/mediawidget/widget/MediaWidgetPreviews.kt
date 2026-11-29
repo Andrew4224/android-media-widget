@@ -140,3 +140,13 @@ private fun LightCoverColorPreview() {
     val track = previewTrack.copy(coverColor = 0xFFF2D27A.toInt())
     WidgetTheme(coverColor = track.coverColor) { MediaWidget.WidgetContent(track) }
 }
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 200, heightDp = 280)
+@Composable
+private fun TallPreview() = WidgetTheme { MediaWidget.WidgetContent(previewTrack) }
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 320, heightDp = 380)
+@Composable
+private fun LargePreview() = WidgetTheme { MediaWidget.WidgetContent(previewTrack) }
