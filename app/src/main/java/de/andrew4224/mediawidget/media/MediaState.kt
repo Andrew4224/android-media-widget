@@ -25,12 +25,16 @@ sealed interface MediaState {
         val isIgnoredPlayerConnected: Boolean = false,
         /** The last play tap did not start [packageName] within the timeout, so play opens it instead. */
         val isPlayFailed: Boolean = false,
-        /** More than one allowed player has a session, so the widget offers to switch. */
-        val canSwitchPlayer: Boolean = false,
+        /** Allowed players with a session; with more than one the widget offers to switch. */
+        val playerCount: Int = 0,
+        /** Place of [packageName] among them, starting at 1, or 0 if unknown. */
+        val playerPosition: Int = 0,
         val progress: Float? = null,
         /** Widget background taken from [cover], or null for the system colors. */
         val coverColor: Int? = null,
         /** Extra buttons of the player chosen in the settings that the player offers right now. */
         val actions: List<PlayerAction> = emptyList(),
-    ) : MediaState
+    ) : MediaState {
+        val canSwitchPlayer: Boolean get() = playerCount > 1
+    }
 }

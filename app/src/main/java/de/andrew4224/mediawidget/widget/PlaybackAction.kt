@@ -16,7 +16,7 @@ import de.andrew4224.mediawidget.media.MediaState
 import de.andrew4224.mediawidget.media.PendingPlay
 import de.andrew4224.mediawidget.media.StartingPlayback
 
-/** Handles the previous / play-pause / next buttons. */
+/** Handles the widget buttons; previous and next also start playback like play when nothing plays. */
 class PlaybackAction : ActionCallback {
 
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
@@ -42,18 +42,20 @@ class PlaybackAction : ActionCallback {
         when {
             controller != null -> {
                 val controls = controller.transportControls
+                val playing = controller.isPlaying()
                 when (parameters[COMMAND]) {
                     PREVIOUS -> controls.skipToPrevious()
                     NEXT -> controls.skipToNext()
-                    PLAY_PAUSE -> if (controller.isPlaying()) {
+                    PLAY_PAUSE -> if (playing) {
                         StartingPlayback.stop()
                         PendingPlay.cancel()
                         controls.pause()
-                    } else {
-                        MediaRepository.startPlayback(context)
-                        PendingPlay.request(context, controller.packageName)
-                        PendingPlay.startIfReady(listOf(controller))
                     }
+                }
+                if (!playing) {
+                    MediaRepository.startPlayback(context)
+                    PendingPlay.request(context, controller.packageName)
+                    PendingPlay.startIfReady(listOf(controller))
                 }
             }
 
@@ -70,10 +72,8 @@ class PlaybackAction : ActionCallback {
                     NEXT -> KEYCODE_MEDIA_NEXT
                     else -> KEYCODE_MEDIA_PLAY
                 }
-                if (keyCode == KEYCODE_MEDIA_PLAY) {
-                    MediaRepository.startPlayback(context)
-                    shownPackage?.let { PendingPlay.request(context, it) }
-                }
+                MediaRepository.startPlayback(context)
+                shownPackage?.let { PendingPlay.request(context, it) }
                 MediaSessions.dispatchMediaKey(context, keyCode)
             }
         }

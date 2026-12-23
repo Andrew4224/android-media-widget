@@ -25,4 +25,5 @@
 
     <color name="selected_icon_background">#FF4CAF50</color>
     <color name="selected_icon">#FF000000</color>
+    <color name="toast_success">#FF2E7D32</color>
 </resources>

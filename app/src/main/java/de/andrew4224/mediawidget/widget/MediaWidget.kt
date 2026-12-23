@@ -329,6 +329,7 @@ class MediaWidget : GlanceAppWidget() {
                         icon = ImageProvider(R.drawable.ic_swap_horiz),
                         description = stringResource(R.string.cd_switch_player),
                         onClick = playback(PlaybackAction.SWITCH_PLAYER),
+                        badge = "${state.playerPosition}/${state.playerCount}",
                     )
                 }
             }
@@ -421,18 +422,17 @@ class MediaWidget : GlanceAppWidget() {
                 modifier = modifier.cornerRadius(12.dp).background(DarkenOverlay).padding(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val opensPlayer = state.isIgnoredPlayerConnected || state.isPlayFailed
+                val open = openPlayer(state.packageName, play = true)
+                val playAction = if (opensPlayer) open else playback(PlaybackAction.PLAY_PAUSE)
+                fun skip(command: String) =
+                    if (opensPlayer && !state.isPlaying) open else playback(command)
                 if (!onlyPlay) {
                     ControlButton(
                         R.drawable.ic_skip_previous,
                         R.string.cd_previous,
-                        playback(PlaybackAction.PREVIOUS)
+                        skip(PlaybackAction.PREVIOUS)
                     )
-                }
-                val opensPlayer = state.isIgnoredPlayerConnected || state.isPlayFailed
-                val playAction = if (opensPlayer) {
-                    openPlayer(state.packageName, play = true)
-                } else {
-                    playback(PlaybackAction.PLAY_PAUSE)
                 }
                 when {
                     state.isStarting -> LoadingButton(playAction)
@@ -455,7 +455,7 @@ class MediaWidget : GlanceAppWidget() {
                     ControlButton(
                         R.drawable.ic_skip_next,
                         R.string.cd_next,
-                        playback(PlaybackAction.NEXT)
+                        skip(PlaybackAction.NEXT)
                     )
                 }
             }
@@ -505,7 +505,12 @@ class MediaWidget : GlanceAppWidget() {
         }
 
         @Composable
-        private fun SmallButton(icon: ImageProvider, description: String, onClick: Action) {
+        private fun SmallButton(
+            icon: ImageProvider,
+            description: String,
+            onClick: Action,
+            badge: String? = null
+        ) {
             Box(
                 modifier = GlanceModifier
                     .size(SMALL_BUTTON_SIZE)
@@ -521,6 +526,21 @@ class MediaWidget : GlanceAppWidget() {
                     colorFilter = ColorFilter.tint(onPrimaryContainer),
                     modifier = GlanceModifier.fillMaxSize().padding(4.dp),
                 )
+                if (badge != null) {
+                    Box(
+                        modifier = GlanceModifier.fillMaxSize().padding(end = 3.dp),
+                        contentAlignment = Alignment.TopEnd,
+                    ) {
+                        Text(
+                            text = badge,
+                            style = TextStyle(
+                                color = onPrimaryContainer,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                    }
+                }
             }
         }
 

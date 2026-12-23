@@ -18,10 +18,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.andrew4224.mediawidget.ui.appearance.AppearanceFragment
 import de.andrew4224.mediawidget.ui.playbutton.PlayButtonFragment
 import de.andrew4224.mediawidget.ui.players.PlayersFragment
+import de.andrew4224.mediawidget.ui.stats.StatsFragment
+import de.andrew4224.mediawidget.ui.stats.StatsViewModel
 
 class SettingsFragment : Fragment() {
 
     private val viewModel: SettingsViewModel by activityViewModels { SettingsViewModel.Factory }
+    private val statsViewModel: StatsViewModel by activityViewModels { StatsViewModel.Factory }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -32,6 +35,7 @@ class SettingsFragment : Fragment() {
             setViewCompositionStrategy(DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
+                val stats by statsViewModel.uiState.collectAsStateWithLifecycle()
                 SettingsScreen(
                     state = state,
                     onOpenNotificationSettings = {
@@ -40,6 +44,9 @@ class SettingsFragment : Fragment() {
                     onOpenPlayers = { openPage(PlayersFragment()) },
                     onOpenPlayButton = { openPage(PlayButtonFragment()) },
                     onOpenAppearance = { openPage(AppearanceFragment()) },
+                    statsMode = stats.mode,
+                    statsRetention = stats.retentionDays,
+                    onOpenStats = { openPage(StatsFragment()) },
                     onOpenAppInfo = {
                         startActivity(
                             Intent(

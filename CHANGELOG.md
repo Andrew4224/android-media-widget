@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6] - 2026-12-23
+
+### Added
+
+- The switch button shows which of the active players is shown, e.g. 2/3, in its top right corner.
+- The order in which the switch button goes through the players can be changed by drag and drop on
+  the players page. The player that played last is always number 1.
+  Newly detected players are added at the end.
+- Several players can be favorites. A playing favorite is shown first, otherwise the one that
+  played last; "Nothing is playing" opens that one.
+- Optional listening statistics on a new page: listening time per day, week, month or year as bar
+  charts in the colors of the players, with the time per player and the most played artists and
+  titles of the favorites. You can go back period by period to the first recorded day. Choose
+  whether to record favorites only, turned-on players or all players, and how long to keep the
+  data (1, 3 or 6 months, 1 or 2 years, or forever). Recording is off by default and only counts
+  actual playback. The 10 most played artists and titles are shown at the bottom; "Show all" opens
+  the full list with a search. Artists separated by ", " count individually. Whether the statistics
+  are part of the Android backup can be chosen too; by
+  default they never leave the device.
+
+### Changed
+
+- The widget preview in the widget picker shows the current look, with framed buttons and the
+  switch button.
+- The players page lists the players in the chosen order instead of by name.
+- Previous and next now behave like play when nothing is playing: they skip the track, then start
+  playback, keep asking the player to play at the chosen interval and open the player after the
+  chosen delay if nothing plays. While play shows the open symbol, they open the player and start
+  playback as well.
+
 ## [0.5] - 2026-11-29
 
 ### Added
@@ -157,8 +187,9 @@ First public release.
 - Settings screen showing the notification access status and the detected session.
 - GitHub Actions workflows for CI builds and signed tag releases.
 
-[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.5...HEAD
+[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.6...HEAD
 
+[0.6]: https://github.com/Andrew4224/android-media-widget/compare/v0.5...v0.6
 [0.5]: https://github.com/Andrew4224/android-media-widget/compare/v0.4...v0.5
 [0.4]: https://github.com/Andrew4224/android-media-widget/compare/v0.3.1...v0.4
 [0.3.1]: https://github.com/Andrew4224/android-media-widget/compare/v0.3...v0.3.1

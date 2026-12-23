@@ -27,7 +27,7 @@ class LaunchPlayerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val packageName = intent.getStringExtra(PACKAGE.name) ?: AppSettings.favoritePlayer(this)
+        val packageName = intent.getStringExtra(PACKAGE.name) ?: AppSettings.preferredFavorite(this)
         val play = intent.getBooleanExtra(PLAY.name, false)
         if (play && packageName != null) MediaRepository.startPlayback(this)
         when {

@@ -2,6 +2,8 @@ package de.andrew4224.mediawidget.ui.common
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,20 +92,32 @@ internal fun PageHeader(title: String, onBack: () -> Unit) {
     }
 }
 
+/** [overlay] is drawn above the scrolling content, e.g. for a toast. */
 @Composable
-internal fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun SubPage(
+    title: String,
+    onBack: () -> Unit,
+    overlay: @Composable BoxScope.() -> Unit = {},
+    content: @Composable () -> Unit,
+) {
     AppTheme {
         Scaffold(containerColor = pageBackground) { padding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(padding),
             ) {
-                PageHeader(title, onBack)
-                content()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    PageHeader(title, onBack)
+                    content()
+                }
+                overlay()
             }
         }
     }

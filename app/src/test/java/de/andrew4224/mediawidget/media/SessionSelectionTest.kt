@@ -48,13 +48,41 @@ class SessionSelectionTest {
 
         assertEquals(
             spotify,
-            selectSession(listOf(playing, spotify), SelectionSettings(favorite = SPOTIFY))
+            selectSession(listOf(playing, spotify), SelectionSettings(favorites = setOf(SPOTIFY)))
         )
     }
 
     @Test
+    fun `playing favorite wins over other favorites`() {
+        val playing = session(YOUTUBE, isPlaying = true)
+        val settings =
+            SelectionSettings(favorites = setOf(SPOTIFY, YOUTUBE), lastFavorite = SPOTIFY)
+
+        assertEquals(playing, selectSession(listOf(spotify, playing), settings))
+    }
+
+    @Test
+    fun `favorite that played last wins among paused favorites`() {
+        val settings = SelectionSettings(
+            favorites = setOf(SPOTIFY, YOUTUBE),
+            order = listOf(SPOTIFY, YOUTUBE),
+            lastFavorite = YOUTUBE,
+        )
+
+        assertEquals(youtube, selectSession(listOf(spotify, youtube), settings))
+    }
+
+    @Test
+    fun `without a last favorite the order decides`() {
+        val settings =
+            SelectionSettings(favorites = setOf(SPOTIFY, YOUTUBE), order = listOf(YOUTUBE, SPOTIFY))
+
+        assertEquals(youtube, selectSession(listOf(spotify, youtube), settings))
+    }
+
+    @Test
     fun `player picked in the widget wins over the favorite`() {
-        val settings = SelectionSettings(favorite = SPOTIFY, selected = PODCASTS)
+        val settings = SelectionSettings(favorites = setOf(SPOTIFY), selected = PODCASTS)
 
         assertEquals(podcasts, selectSession(listOf(spotify, podcasts), settings))
     }
@@ -65,14 +93,18 @@ class SessionSelectionTest {
 
         assertEquals(
             playing,
-            selectSession(listOf(podcasts, playing), SelectionSettings(favorite = SPOTIFY))
+            selectSession(listOf(podcasts, playing), SelectionSettings(favorites = setOf(SPOTIFY)))
         )
     }
 
     @Test
     fun `ignored players are never shown, not even as favorite or pick`() {
         val settings =
-            SelectionSettings(ignored = setOf(SPOTIFY), favorite = SPOTIFY, selected = SPOTIFY)
+            SelectionSettings(
+                ignored = setOf(SPOTIFY),
+                favorites = setOf(SPOTIFY),
+                selected = SPOTIFY
+            )
 
         assertEquals(podcasts, chooseSession(listOf(spotify, podcasts), settings).session)
     }
@@ -164,7 +196,7 @@ class SessionSelectionTest {
     }
 
     @Test
-    fun `next player follows a stable order and wraps around`() {
+    fun `next player follows the given order and wraps around`() {
         val players = listOf(YOUTUBE, SPOTIFY, PODCASTS)
 
         assertEquals(PODCASTS, nextPlayer(players, SPOTIFY))
@@ -174,14 +206,74 @@ class SessionSelectionTest {
 
     @Test
     fun `next player starts at the beginning for an unknown current player`() {
-        assertEquals(PODCASTS, nextPlayer(listOf(SPOTIFY, PODCASTS), null))
-        assertEquals(PODCASTS, nextPlayer(listOf(SPOTIFY, PODCASTS), YOUTUBE))
+        assertEquals(SPOTIFY, nextPlayer(listOf(SPOTIFY, PODCASTS), null))
+        assertEquals(SPOTIFY, nextPlayer(listOf(SPOTIFY, PODCASTS), YOUTUBE))
     }
 
     @Test
     fun `there is no next player with fewer than two players`() {
         assertNull(nextPlayer(emptyList(), null))
-        assertNull(nextPlayer(listOf(SPOTIFY, SPOTIFY), SPOTIFY))
+        assertNull(nextPlayer(listOf(SPOTIFY), SPOTIFY))
+    }
+
+    @Test
+    fun `switch order puts the last active player first, then the chosen order`() {
+        assertEquals(
+            listOf(PODCASTS, YOUTUBE, SPOTIFY),
+            switchOrder(
+                listOf(SPOTIFY, PODCASTS, YOUTUBE),
+                listOf(YOUTUBE, SPOTIFY, PODCASTS),
+                PODCASTS
+            )
+        )
+    }
+
+    @Test
+    fun `players missing from the chosen order come last, by name`() {
+        assertEquals(
+            listOf(SPOTIFY, PODCASTS, YOUTUBE),
+            switchOrder(listOf(YOUTUBE, PODCASTS, SPOTIFY), listOf(SPOTIFY), null)
+        )
+    }
+
+    @Test
+    fun `starting a player makes it number one`() {
+        val selection = chooseSession(
+            listOf(spotify, podcasts, session(YOUTUBE, isPlaying = true)),
+            SelectionSettings(order = listOf(SPOTIFY, PODCASTS, YOUTUBE), lastActive = SPOTIFY),
+        )
+
+        assertEquals(YOUTUBE, selection.playing)
+        assertEquals(listOf(YOUTUBE, SPOTIFY, PODCASTS), selection.players)
+        assertEquals(1, selection.position)
+    }
+
+    @Test
+    fun `switching to a paused player keeps the last active one first`() {
+        val selection = chooseSession(
+            listOf(spotify, podcasts, youtube),
+            SelectionSettings(
+                order = listOf(SPOTIFY, PODCASTS, YOUTUBE),
+                lastActive = YOUTUBE,
+                selected = PODCASTS,
+            ),
+        )
+
+        assertNull(selection.playing)
+        assertEquals(listOf(YOUTUBE, SPOTIFY, PODCASTS), selection.players)
+        assertEquals(3, selection.position)
+        assertEquals(3, selection.playerCount)
+    }
+
+    @Test
+    fun `last active player keeps its place while it plays`() {
+        val selection = chooseSession(
+            listOf(session(SPOTIFY, isPlaying = true), session(PODCASTS, isPlaying = true)),
+            SelectionSettings(lastActive = SPOTIFY, selected = PODCASTS),
+        )
+
+        assertEquals(SPOTIFY, selection.playing)
+        assertEquals(listOf(SPOTIFY, PODCASTS), selection.players)
     }
 
     private companion object {

@@ -32,6 +32,7 @@ class PlayersFragment : Fragment() {
                     onFavoriteChange = viewModel::setFavorite,
                     onWidgetActionChange = viewModel::setWidgetActionEnabled,
                     onForget = viewModel::forget,
+                    onOrderChange = viewModel::setPlayerOrder,
                 )
             }
         }

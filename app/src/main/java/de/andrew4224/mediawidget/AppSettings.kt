@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
+import de.andrew4224.mediawidget.media.favoriteOrder
+import de.andrew4224.mediawidget.stats.StatsMode
 
 /** User preferences from the settings screen. */
 object AppSettings {
@@ -13,12 +15,19 @@ object AppSettings {
     private const val KEY_KNOWN_PLAYERS = "known_players"
     private const val KEY_IGNORED_PLAYERS = "ignored_players"
     private const val KEY_FAVORITE_PLAYER = "favorite_player"
+    private const val KEY_FAVORITE_PLAYERS = "favorite_players"
+    private const val KEY_LAST_FAVORITE_PLAYER = "last_favorite_player"
     private const val KEY_SELECTED_PLAYER = "selected_player"
+    private const val KEY_PLAYER_ORDER = "player_order"
+    private const val KEY_LAST_ACTIVE_PLAYER = "last_active_player"
     private const val KEY_OPEN_PLAYER_AFTER = "open_player_after"
     private const val KEY_RETRY_DURATION = "retry_duration"
     private const val KEY_RETRY_INTERVAL = "retry_interval"
     private const val KEY_OPEN_PLAYER_IF_NOT_STARTED = "open_player_if_not_started"
     private const val KEY_COVER_COLORS = "cover_colors"
+    private const val KEY_STATS_MODE = "stats_mode"
+    private const val KEY_STATS_RETENTION = "stats_retention"
+    private const val KEY_STATS_BACKUP = "stats_backup"
 
     /** Selectable progress update intervals in seconds; 0 turns the progress off. */
     val PROGRESS_INTERVALS = listOf(0, 1, 2, 3, 5, 10)
@@ -35,6 +44,30 @@ object AppSettings {
     /** Seconds between two requests to play while the widget keeps trying. */
     val RETRY_INTERVALS = listOf(1, 2, 3, 4, 5)
     const val DEFAULT_RETRY_INTERVAL = 2
+
+    /** Days statistics are kept; 0 keeps them forever. */
+    val STATS_RETENTIONS = listOf(30, 90, 180, 365, 730, 0)
+    const val DEFAULT_STATS_RETENTION = 365
+
+    fun statsMode(context: Context): StatsMode =
+        prefs(context).getString(KEY_STATS_MODE, null)
+            ?.let { name -> StatsMode.entries.firstOrNull { it.name == name } }
+            ?: StatsMode.OFF
+
+    fun setStatsMode(context: Context, mode: StatsMode) =
+        prefs(context).edit { putString(KEY_STATS_MODE, mode.name) }
+
+    fun statsRetention(context: Context): Int =
+        prefs(context).getInt(KEY_STATS_RETENTION, DEFAULT_STATS_RETENTION)
+
+    fun setStatsRetention(context: Context, days: Int) =
+        prefs(context).edit { putInt(KEY_STATS_RETENTION, days) }
+
+    /** Whether the statistics are part of Android's backup; change it only through StatsRecorder. */
+    fun statsBackup(context: Context): Boolean = prefs(context).getBoolean(KEY_STATS_BACKUP, false)
+
+    fun setStatsBackup(context: Context, enabled: Boolean) =
+        prefs(context).edit(commit = true) { putBoolean(KEY_STATS_BACKUP, enabled) }
 
     fun progressInterval(context: Context): Int =
         prefs(context).getInt(KEY_PROGRESS_INTERVAL, DEFAULT_PROGRESS_INTERVAL)
@@ -81,45 +114,108 @@ object AppSettings {
     fun addKnownPlayers(context: Context, packageNames: Collection<String>) {
         val known = knownPlayers(context)
         if (known.containsAll(packageNames)) return
-        prefs(context).edit { putStringSet(KEY_KNOWN_PLAYERS, known + packageNames) }
+        val order = playerOrder(context)
+        prefs(context).edit {
+            putStringSet(KEY_KNOWN_PLAYERS, known + packageNames)
+            putString(
+                KEY_PLAYER_ORDER,
+                (order + packageNames).distinct().joinToString(ORDER_SEPARATOR)
+            )
+        }
     }
+
+    /** Known players in the order chosen in the settings; players from before the order existed come last, by name. */
+    fun playerOrder(context: Context): List<String> {
+        val stored = prefs(context).getString(KEY_PLAYER_ORDER, null)
+            ?.split(ORDER_SEPARATOR)?.filter { it.isNotEmpty() }.orEmpty()
+        return stored + (knownPlayers(context) - stored.toSet()).sorted()
+    }
+
+    fun setPlayerOrder(context: Context, packageNames: List<String>) =
+        prefs(context).edit {
+            putString(
+                KEY_PLAYER_ORDER,
+                packageNames.joinToString(ORDER_SEPARATOR)
+            )
+        }
+
+    /** The player that played last; it comes first when switching players in the widget. */
+    fun lastActivePlayer(context: Context): String? =
+        prefs(context).getString(KEY_LAST_ACTIVE_PLAYER, null)
+
+    fun setLastActivePlayer(context: Context, packageName: String) =
+        prefs(context).edit { putString(KEY_LAST_ACTIVE_PLAYER, packageName) }
 
     fun ignoredPlayers(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_IGNORED_PLAYERS, null).orEmpty()
 
-    /** Turning off the favorite also clears it. */
+    /** Turning off a favorite also removes it from the favorites. */
     @Synchronized
     fun setPlayerIgnored(context: Context, packageName: String, ignored: Boolean) {
         val current = ignoredPlayers(context)
+        val favorites = favoritePlayers(context)
         prefs(context).edit {
             putStringSet(
                 KEY_IGNORED_PLAYERS,
                 if (ignored) current + packageName else current - packageName
             )
-            if (ignored && packageName == favoritePlayer(context)) putString(
-                KEY_FAVORITE_PLAYER,
-                ""
+            if (ignored && packageName in favorites) {
+                putStringSet(KEY_FAVORITE_PLAYERS, favorites - packageName)
+            }
+        }
+    }
+
+    /** Spotify until the user picks others; version 0.5 stored a single favorite, an empty string for none. */
+    fun favoritePlayers(context: Context): Set<String> {
+        val prefs = prefs(context)
+        prefs.getStringSet(KEY_FAVORITE_PLAYERS, null)?.let { return it.toSet() }
+        return setOfNotNull(
+            prefs.getString(KEY_FAVORITE_PLAYER, SPOTIFY_PACKAGE)?.takeIf { it.isNotEmpty() }
+        )
+    }
+
+    @Synchronized
+    fun setFavorite(context: Context, packageName: String, favorite: Boolean) {
+        val favorites = favoritePlayers(context)
+        prefs(context).edit {
+            putStringSet(
+                KEY_FAVORITE_PLAYERS,
+                if (favorite) favorites + packageName else favorites - packageName
             )
         }
     }
 
-    /** Spotify until the user picks another favorite or none (stored as an empty string). */
-    fun favoritePlayer(context: Context): String? =
-        prefs(context).getString(KEY_FAVORITE_PLAYER, SPOTIFY_PACKAGE)?.takeIf { it.isNotEmpty() }
+    /** The favorite that played last; it wins among favorites that do not play. */
+    fun lastFavoritePlayer(context: Context): String? =
+        prefs(context).getString(KEY_LAST_FAVORITE_PLAYER, null)
 
-    fun setFavoritePlayer(context: Context, packageName: String?) =
-        prefs(context).edit { putString(KEY_FAVORITE_PLAYER, packageName.orEmpty()) }
+    fun setLastFavoritePlayer(context: Context, packageName: String) =
+        prefs(context).edit { putString(KEY_LAST_FAVORITE_PLAYER, packageName) }
+
+    /** The favorite a tap on "Nothing is playing" opens. */
+    fun preferredFavorite(context: Context): String? =
+        favoriteOrder(favoritePlayers(context), lastFavoritePlayer(context), playerOrder(context))
+            .firstOrNull()
 
     /** Forgotten players show up again as soon as they create a media session. */
     @Synchronized
     fun forgetPlayers(context: Context, packageNames: Collection<String>) {
         if (packageNames.isEmpty()) return
-        val favorite = favoritePlayer(context)
+        val favorites = favoritePlayers(context)
         val selected = selectedPlayer(context)
+        val order = playerOrder(context)
         prefs(context).edit {
+            putString(
+                KEY_PLAYER_ORDER,
+                (order - packageNames.toSet()).joinToString(ORDER_SEPARATOR)
+            )
+            if (lastActivePlayer(context) in packageNames) remove(KEY_LAST_ACTIVE_PLAYER)
             putStringSet(KEY_KNOWN_PLAYERS, knownPlayers(context) - packageNames.toSet())
             putStringSet(KEY_IGNORED_PLAYERS, ignoredPlayers(context) - packageNames.toSet())
-            if (favorite in packageNames) putString(KEY_FAVORITE_PLAYER, "")
+            if (favorites.any { it in packageNames }) {
+                putStringSet(KEY_FAVORITE_PLAYERS, favorites - packageNames.toSet())
+            }
+            if (lastFavoritePlayer(context) in packageNames) remove(KEY_LAST_FAVORITE_PLAYER)
             if (selected in packageNames) remove(KEY_SELECTED_PLAYER)
         }
     }
@@ -142,6 +238,8 @@ object AppSettings {
         listener: SharedPreferences.OnSharedPreferenceChangeListener
     ) =
         prefs(context).unregisterOnSharedPreferenceChangeListener(listener)
+
+    private const val ORDER_SEPARATOR = ","
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

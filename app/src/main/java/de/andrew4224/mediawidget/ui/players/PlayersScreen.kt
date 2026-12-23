@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -41,9 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
 import de.andrew4224.mediawidget.media.PlayerAction
@@ -75,11 +79,25 @@ fun PlayersScreen(
     onFavoriteChange: (String, Boolean) -> Unit,
     onWidgetActionChange: (String, PlayerAction, Boolean) -> Unit,
     onForget: (String) -> Unit,
+    onOrderChange: (List<String>) -> Unit,
 ) {
     var showLegend by rememberSaveable { mutableStateOf(false) }
+    val ordered = remember(players) { players.toMutableStateList() }
+    val listState = rememberLazyListState()
+    val reorder = rememberReorderState(listState, PLAYER_ITEM)
+    reorder.onMove = { from, to ->
+        val fromIndex = ordered.indexOfFirst { it.packageName == from }
+        val toIndex = ordered.indexOfFirst { it.packageName == to }
+        if (fromIndex >= 0 && toIndex >= 0) ordered.add(toIndex, ordered.removeAt(fromIndex))
+    }
+    reorder.onDrop = {
+        val order = ordered.map { it.packageName }
+        if (order != players.map { it.packageName }) onOrderChange(order)
+    }
     AppTheme {
         Scaffold(containerColor = pageBackground) { padding ->
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
@@ -122,14 +140,26 @@ fun PlayersScreen(
                 if (players.isNotEmpty() && players.all { it.isIgnored }) {
                     item { AllPlayersOffWarning() }
                 }
-                items(players, key = { it.packageName }) { player ->
-                    ForgettablePlayer(player, onForget) {
-                        PlayerRow(
-                            player,
-                            onPlayerEnabledChange,
-                            onFavoriteChange,
-                            onWidgetActionChange
-                        )
+                items(ordered, key = { it.packageName }, contentType = { PLAYER_ITEM }) { player ->
+                    val isDragged = reorder.draggedKey == player.packageName
+                    Box(
+                        modifier = if (isDragged) {
+                            Modifier
+                                .zIndex(1f)
+                                .graphicsLayer { translationY = reorder.offset }
+                        } else {
+                            Modifier.animateItem()
+                        },
+                    ) {
+                        ForgettablePlayer(player, onForget) {
+                            PlayerRow(
+                                player,
+                                Modifier.reorderHandle(reorder, player.packageName),
+                                onPlayerEnabledChange,
+                                onFavoriteChange,
+                                onWidgetActionChange
+                            )
+                        }
                     }
                 }
                 if (players.any { it.actions.isNotEmpty() }) {
@@ -144,8 +174,9 @@ fun PlayersScreen(
                 }
             }
             if (showLegend) {
-                // Players are already sorted by name.
-                ButtonLegendDialog(players.filter { it.actions.isNotEmpty() }) {
+                ButtonLegendDialog(
+                    players.filter { it.actions.isNotEmpty() }.sortedBy { it.label.lowercase() }
+                ) {
                     showLegend = false
                 }
             }
@@ -202,10 +233,12 @@ private fun rememberAppIcon(packageName: String): ImageBitmap? {
 }
 
 private val APP_ICON_SIZE = 36.dp
+private const val PLAYER_ITEM = "player"
 
 @Composable
 private fun PlayerRow(
     player: PlayerOption,
+    dragHandle: Modifier,
     onEnabledChange: (String, Boolean) -> Unit,
     onFavoriteChange: (String, Boolean) -> Unit,
     onWidgetActionChange: (String, PlayerAction, Boolean) -> Unit,
@@ -222,9 +255,20 @@ private fun PlayerRow(
                     role = Role.Switch,
                     onValueChange = { onEnabledChange(player.packageName, it) },
                 )
-                .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                .padding(end = 16.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_drag_handle),
+                contentDescription = stringResource(R.string.cd_reorder),
+                tint = colorScheme.onSurfaceVariant,
+                modifier = dragHandle.padding(
+                    start = 12.dp,
+                    end = 4.dp,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+            )
             IconToggleButton(
                 checked = player.isFavorite,
                 onCheckedChange = { onFavoriteChange(player.packageName, it) },
@@ -420,6 +464,7 @@ private fun PlayersScreenPreview() {
         onFavoriteChange = { _, _ -> },
         onWidgetActionChange = { _, _, _ -> },
         onForget = {},
+        onOrderChange = {},
     )
 }
 
@@ -433,5 +478,6 @@ private fun PlayersScreenAllOffPreview() {
         onFavoriteChange = { _, _ -> },
         onWidgetActionChange = { _, _, _ -> },
         onForget = {},
+        onOrderChange = {},
     )
 }

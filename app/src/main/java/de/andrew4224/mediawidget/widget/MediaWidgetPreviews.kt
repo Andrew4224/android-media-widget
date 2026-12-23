@@ -123,7 +123,14 @@ private fun IgnoredPlayerConnectedPreview() = WidgetTheme {
 @Preview(widthDp = 320, heightDp = 100)
 @Composable
 private fun SwitchPlayerPreview() =
-    WidgetTheme { MediaWidget.WidgetContent(previewTrack.copy(canSwitchPlayer = true)) }
+    WidgetTheme {
+        MediaWidget.WidgetContent(
+            previewTrack.copy(
+                playerCount = 3,
+                playerPosition = 2
+            )
+        )
+    }
 
 @OptIn(ExperimentalGlancePreviewApi::class)
 @Preview(widthDp = 320, heightDp = 100)

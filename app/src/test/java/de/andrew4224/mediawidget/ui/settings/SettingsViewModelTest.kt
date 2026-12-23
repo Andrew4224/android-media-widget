@@ -31,7 +31,7 @@ class SettingsViewModelTest {
     private var widgetUpdates = 0
     private val knownPlayers = mutableListOf<String>()
     private val ignoredPlayers = mutableSetOf<String>()
-    private var favoritePlayer: String? = null
+    private val favoritePlayers = mutableSetOf<String>()
     private val appLabels = mutableMapOf<String, String>()
     private val widgetActions = mutableMapOf<String, List<PlayerAction>>()
 
@@ -54,16 +54,22 @@ class SettingsViewModelTest {
                     it,
                     it,
                     it in ignoredPlayers,
-                    it == favoritePlayer
+                    it in favoritePlayers
                 )
             }
         },
         savePlayerIgnored = { packageName, ignored ->
             if (ignored) ignoredPlayers += packageName else ignoredPlayers -= packageName
         },
-        saveFavoritePlayer = { favoritePlayer = it },
+        saveFavorite = { packageName, favorite ->
+            if (favorite) favoritePlayers += packageName else favoritePlayers -= packageName
+        },
         saveWidgetActions = { packageName, actions -> widgetActions[packageName] = actions },
         forgetPlayer = { knownPlayers -= it },
+        savePlayerOrder = {
+            knownPlayers.clear()
+            knownPlayers += it
+        },
         appLabel = { appLabels[it] },
         mediaState = mediaState,
         refreshMedia = { refreshMediaCalls++ },
@@ -339,7 +345,7 @@ class SettingsViewModelTest {
 
         viewModel.setFavorite("com.example.player", favorite = true)
 
-        assertEquals("com.example.player", favoritePlayer)
+        assertEquals(setOf("com.example.player"), favoritePlayers)
         assertEquals(listOf(true, false), viewModel.uiState.value.players.map { it.isFavorite })
         assertEquals(1, widgetUpdates)
     }
@@ -347,13 +353,13 @@ class SettingsViewModelTest {
     @Test
     fun `removing the favorite clears it`() = runTest {
         knownPlayers += "com.example.player"
-        favoritePlayer = "com.example.player"
+        favoritePlayers += "com.example.player"
         val viewModel = createViewModel()
         collect(viewModel)
 
         viewModel.setFavorite("com.example.player", favorite = false)
 
-        assertNull(favoritePlayer)
+        assertTrue(favoritePlayers.isEmpty())
         assertFalse(viewModel.uiState.value.players.single().isFavorite)
     }
 

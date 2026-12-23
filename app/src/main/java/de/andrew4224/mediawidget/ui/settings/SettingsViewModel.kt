@@ -75,9 +75,10 @@ class SettingsViewModel(
     private val saveCoverColors: (Boolean) -> Unit,
     private val loadPlayers: () -> List<PlayerOption>,
     private val savePlayerIgnored: (String, Boolean) -> Unit,
-    private val saveFavoritePlayer: (String?) -> Unit,
+    private val saveFavorite: (String, Boolean) -> Unit,
     private val saveWidgetActions: (String, List<PlayerAction>) -> Unit,
     private val forgetPlayer: (String) -> Unit,
+    private val savePlayerOrder: (List<String>) -> Unit,
     private val appLabel: (String) -> String?,
     mediaState: StateFlow<MediaState>,
     private val refreshMedia: () -> Unit,
@@ -189,7 +190,7 @@ class SettingsViewModel(
         changePlayers { savePlayerIgnored(packageName, !enabled) }
 
     fun setFavorite(packageName: String, favorite: Boolean) =
-        changePlayers { saveFavoritePlayer(packageName.takeIf { favorite }) }
+        changePlayers { saveFavorite(packageName, favorite) }
 
     fun setWidgetActionEnabled(packageName: String, action: PlayerAction, enabled: Boolean) {
         val current =
@@ -204,6 +205,8 @@ class SettingsViewModel(
     }
 
     fun forget(packageName: String) = changePlayers { forgetPlayer(packageName) }
+
+    fun setPlayerOrder(packageNames: List<String>) = changePlayers { savePlayerOrder(packageNames) }
 
     private fun changePlayers(change: () -> Unit) {
         change()
@@ -237,11 +240,14 @@ class SettingsViewModel(
                     savePlayerIgnored = { packageName, ignored ->
                         AppSettings.setPlayerIgnored(app, packageName, ignored)
                     },
-                    saveFavoritePlayer = { AppSettings.setFavoritePlayer(app, it) },
+                    saveFavorite = { packageName, favorite ->
+                        AppSettings.setFavorite(app, packageName, favorite)
+                    },
                     saveWidgetActions = { packageName, actions ->
                         PlayerActions.choose(app, packageName, actions)
                     },
                     forgetPlayer = { forgetPlayers(app, listOf(it)) },
+                    savePlayerOrder = { AppSettings.setPlayerOrder(app, it) },
                     appLabel = { packageName ->
                         runCatching {
                             app.packageManager.getApplicationInfo(
@@ -261,12 +267,12 @@ class SettingsViewModel(
             }
         }
 
-        /** Known players sorted by name; uninstalled ones are forgotten on the way. */
+        /** Known players in the chosen order; uninstalled ones are forgotten on the way. */
         private fun loadPlayers(context: Context): List<PlayerOption> {
             val packageManager = context.packageManager
             val ignored = AppSettings.ignoredPlayers(context)
-            val favorite = AppSettings.favoritePlayer(context)
-            val (installed, uninstalled) = AppSettings.knownPlayers(context)
+            val favorites = AppSettings.favoritePlayers(context)
+            val (installed, uninstalled) = AppSettings.playerOrder(context)
                 .map { it to runCatching { packageManager.getApplicationInfo(it, 0) }.getOrNull() }
                 .partition { it.second != null }
             forgetPlayers(context, uninstalled.map { it.first })
@@ -275,11 +281,11 @@ class SettingsViewModel(
                     packageName = packageName,
                     label = packageManager.getApplicationLabel(checkNotNull(info)).toString(),
                     isIgnored = packageName in ignored,
-                    isFavorite = packageName == favorite,
+                    isFavorite = packageName in favorites,
                     actions = PlayerActions.known(context, packageName),
                     widgetActions = PlayerActions.chosen(context, packageName),
                 )
-            }.sortedBy { it.label.lowercase() }
+            }
         }
 
         private fun forgetPlayers(context: Context, packageNames: List<String>) {

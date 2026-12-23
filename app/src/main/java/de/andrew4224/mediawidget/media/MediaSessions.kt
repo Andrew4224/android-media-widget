@@ -46,7 +46,8 @@ object MediaSessions {
         return allActiveControllers(context).any { it.packageName in ignored }
     }
 
-    private fun allActiveControllers(context: Context): List<MediaController> {
+    /** All sessions, including those of turned-off players. */
+    fun allActiveControllers(context: Context): List<MediaController> {
         if (!hasNotificationAccess(context)) return emptyList()
         val manager = context.getSystemService(MediaSessionManager::class.java) ?: return emptyList()
         return try {
@@ -81,7 +82,8 @@ object MediaSessions {
     }
 
     fun switchPlayer(context: Context, current: String?) {
-        nextPlayer(activeControllers(context).map { it.packageName }, current)
+        val sessions = allActiveControllers(context).map { it.toSession() }
+        nextPlayer(chooseSession(sessions, selectionSettings(context)).players, current)
             ?.let { AppSettings.setSelectedPlayer(context, it) }
     }
 
@@ -94,9 +96,13 @@ object MediaSessions {
         val settings = selectionSettings(context)
         val selection = chooseSession(sessions, settings)
         if (!selection.keepSelected) AppSettings.setSelectedPlayer(context, null)
+        selection.playing?.takeIf { it != settings.lastActive }
+            ?.let { AppSettings.setLastActivePlayer(context, it) }
+        selection.playing?.takeIf { it in settings.favorites && it != settings.lastFavorite }
+            ?.let { AppSettings.setLastFavoritePlayer(context, it) }
         val state = selection.session?.handle
             ?.toState(context, withProgress = AppSettings.progressInterval(context) > 0)
-            ?.copy(canSwitchPlayer = selection.canSwitch)
+            ?.copy(playerCount = selection.playerCount, playerPosition = selection.position)
             ?.also { LastTrack.save(context, it) }
             ?.let { LastTrack.keepTitle(context, it) }
             ?: fallbackState(LastTrack.load(context), selection, settings.ignored)
@@ -110,8 +116,11 @@ object MediaSessions {
 
     private fun selectionSettings(context: Context) = SelectionSettings(
         ignored = AppSettings.ignoredPlayers(context),
-        favorite = AppSettings.favoritePlayer(context),
+        favorites = AppSettings.favoritePlayers(context),
+        lastFavorite = AppSettings.lastFavoritePlayer(context),
         selected = AppSettings.selectedPlayer(context),
+        order = AppSettings.playerOrder(context),
+        lastActive = AppSettings.lastActivePlayer(context),
     )
 
     private fun MediaController.toSession() =
@@ -135,11 +144,8 @@ object MediaSessions {
         val meta = metadata
         return MediaState.Active(
             packageName = packageName,
-            title = meta?.getString(METADATA_KEY_TITLE)
-                ?: meta?.getString(METADATA_KEY_DISPLAY_TITLE),
-            artist = meta?.getString(METADATA_KEY_ARTIST)
-                ?: meta?.getString(METADATA_KEY_ALBUM_ARTIST)
-                ?: meta?.getString(METADATA_KEY_DISPLAY_SUBTITLE),
+            title = title(),
+            artist = artist(),
             cover = CoverCache.resolve(
                 context,
                 packageName,
@@ -151,6 +157,17 @@ object MediaSessions {
             progress = if (withProgress) progress() else null,
             actions = PlayerActions.current(context, this),
         )
+    }
+
+    fun MediaController.title(): String? =
+        metadata?.let {
+            it.getString(METADATA_KEY_TITLE) ?: it.getString(METADATA_KEY_DISPLAY_TITLE)
+        }
+
+    fun MediaController.artist(): String? = metadata?.let {
+        it.getString(METADATA_KEY_ARTIST)
+            ?: it.getString(METADATA_KEY_ALBUM_ARTIST)
+            ?: it.getString(METADATA_KEY_DISPLAY_SUBTITLE)
     }
 
     private fun MediaController.progress(): Float? {

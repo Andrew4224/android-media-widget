@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
@@ -17,6 +18,8 @@ import android.service.notification.NotificationListenerService
 import androidx.core.content.ContextCompat
 import de.andrew4224.mediawidget.AppSettings
 import de.andrew4224.mediawidget.media.MediaSessions.isPlaying
+import de.andrew4224.mediawidget.stats.StatsMode
+import de.andrew4224.mediawidget.stats.StatsRecorder
 
 /**
  * Exists only so the app may call [MediaSessionManager.getActiveSessions]; notifications
@@ -27,8 +30,10 @@ class MediaListenerService : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
     private var sessionManager: MediaSessionManager? = null
     private var trackedController: MediaController? = null
+    private val statsControllers = mutableMapOf<MediaSession.Token, MediaController>()
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+        syncStats(controllers.orEmpty())
         val allowed = MediaSessions.withoutIgnored(this, controllers.orEmpty())
         PendingPlay.startIfReady(allowed)
         track(MediaSessions.select(this, allowed))
@@ -49,6 +54,16 @@ class MediaListenerService : NotificationListenerService() {
         }
     }
 
+    private val statsCallback = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) =
+            StatsRecorder.update(this@MediaListenerService)
+
+        override fun onPlaybackStateChanged(state: PlaybackState?) =
+            StatsRecorder.update(this@MediaListenerService)
+
+        override fun onSessionDestroyed() = StatsRecorder.update(this@MediaListenerService)
+    }
+
     private val progressTicker = object : Runnable {
         override fun run() {
             MediaRepository.refreshAndUpdateWidgets(this@MediaListenerService)
@@ -67,6 +82,7 @@ class MediaListenerService : NotificationListenerService() {
     private val settingsListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             syncTracking()
+            syncStats(MediaSessions.allActiveControllers(this))
             updateProgressTicker()
         }
 
@@ -88,6 +104,7 @@ class MediaListenerService : NotificationListenerService() {
         sessionManager = manager
         manager.addOnActiveSessionsChangedListener(sessionsListener, MediaSessions.listenerComponent(this), handler)
         syncTracking()
+        syncStats(MediaSessions.allActiveControllers(this))
         handler.postDelayed(::syncTracking, RESYNC_DELAY_MS)
         MediaRepository.refreshAndUpdateWidgets(this)
     }
@@ -99,6 +116,7 @@ class MediaListenerService : NotificationListenerService() {
         sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener)
         sessionManager = null
         track(null)
+        syncStats(emptyList())
         MediaRepository.refreshAndUpdateWidgets(this)
         ensureConnected(this)
     }
@@ -114,6 +132,20 @@ class MediaListenerService : NotificationListenerService() {
         trackedController = controller
         controller?.registerCallback(controllerCallback, handler)
         updateProgressTicker()
+    }
+
+    /** Follows every session while statistics are recorded, so pauses of any player are seen. */
+    private fun syncStats(controllers: List<MediaController>) {
+        val wanted =
+            if (isConnected && AppSettings.statsMode(this) != StatsMode.OFF) controllers else emptyList()
+        val tokens = wanted.map { it.sessionToken }.toSet()
+        statsControllers.keys.filter { it !in tokens }
+            .forEach { statsControllers.remove(it)?.unregisterCallback(statsCallback) }
+        wanted.filter { it.sessionToken !in statsControllers }.forEach {
+            it.registerCallback(statsCallback, handler)
+            statsControllers[it.sessionToken] = it
+        }
+        StatsRecorder.update(this)
     }
 
     private fun updateProgressTicker() {

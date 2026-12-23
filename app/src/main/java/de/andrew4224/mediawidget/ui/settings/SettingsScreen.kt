@@ -18,9 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import de.andrew4224.mediawidget.AppSettings
 import de.andrew4224.mediawidget.BuildConfig
 import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
@@ -30,7 +32,10 @@ import de.andrew4224.mediawidget.ui.common.SettingsButton
 import de.andrew4224.mediawidget.ui.common.colorScheme
 import de.andrew4224.mediawidget.ui.common.pageBackground
 import de.andrew4224.mediawidget.ui.common.typography
+import de.andrew4224.mediawidget.stats.StatsMode
 import de.andrew4224.mediawidget.ui.players.AllPlayersOffWarning
+import de.andrew4224.mediawidget.ui.stats.label
+import de.andrew4224.mediawidget.ui.stats.retentionSummary
 
 @Composable
 fun SettingsScreen(
@@ -40,6 +45,9 @@ fun SettingsScreen(
     onOpenPlayers: () -> Unit,
     onOpenPlayButton: () -> Unit,
     onOpenAppearance: () -> Unit,
+    statsMode: StatsMode,
+    statsRetention: Int,
+    onOpenStats: () -> Unit,
 ) {
     AppTheme {
         Scaffold(containerColor = pageBackground) { padding ->
@@ -141,15 +149,17 @@ fun SettingsScreen(
                                     state.players.size
                                 )
                             )
+                            val favorites = state.players.filter { it.isFavorite }
                             Text(
-                                state.players.firstOrNull { it.isFavorite }
-                                    ?.let {
-                                        stringResource(
-                                            R.string.settings_players_favorite_summary,
-                                            it.label
-                                        )
-                                    }
-                                    ?: stringResource(R.string.settings_players_no_favorite),
+                                if (favorites.isEmpty()) {
+                                    stringResource(R.string.settings_players_no_favorite)
+                                } else {
+                                    pluralStringResource(
+                                        R.plurals.settings_players_favorite_summary,
+                                        favorites.size,
+                                        favorites.joinToString { it.label },
+                                    )
+                                },
                             )
                             if (enabled == 0) {
                                 AllPlayersOffWarning()
@@ -212,6 +222,21 @@ fun SettingsScreen(
                     )
                 }
 
+                Section(stringResource(R.string.stats_title)) {
+                    Text(
+                        if (statsMode == StatsMode.OFF) {
+                            stringResource(R.string.stats_summary_off)
+                        } else {
+                            stringResource(
+                                R.string.stats_summary_on,
+                                stringResource(statsMode.label)
+                            )
+                        },
+                    )
+                    if (statsMode != StatsMode.OFF) Text(retentionSummary(statsRetention))
+                    SettingsButton(stringResource(R.string.stats_open_page), onOpenStats)
+                }
+
                 Section(stringResource(R.string.settings_battery_title)) {
                     Text(stringResource(R.string.settings_battery_text))
                     SettingsButton(stringResource(R.string.settings_open_app_info), onOpenAppInfo)
@@ -250,6 +275,9 @@ private fun SettingsScreenPreview() {
         onOpenPlayers = {},
         onOpenPlayButton = {},
         onOpenAppearance = {},
+        statsMode = StatsMode.OFF,
+        statsRetention = AppSettings.DEFAULT_STATS_RETENTION,
+        onOpenStats = {},
     )
 }
 
@@ -263,6 +291,9 @@ private fun SettingsScreenNoAccessPreview() {
         onOpenPlayers = {},
         onOpenPlayButton = {},
         onOpenAppearance = {},
+        statsMode = StatsMode.OFF,
+        statsRetention = AppSettings.DEFAULT_STATS_RETENTION,
+        onOpenStats = {},
     )
 }
 
@@ -283,6 +314,9 @@ private fun SettingsScreenRememberedPreview() {
         onOpenPlayers = {},
         onOpenPlayButton = {},
         onOpenAppearance = {},
+        statsMode = StatsMode.OFF,
+        statsRetention = AppSettings.DEFAULT_STATS_RETENTION,
+        onOpenStats = {},
     )
 }
 
@@ -308,5 +342,8 @@ private fun SettingsScreenWidgetPlacedPreview() {
         onOpenPlayers = {},
         onOpenPlayButton = {},
         onOpenAppearance = {},
+        statsMode = StatsMode.OFF,
+        statsRetention = AppSettings.DEFAULT_STATS_RETENTION,
+        onOpenStats = {},
     )
 }
