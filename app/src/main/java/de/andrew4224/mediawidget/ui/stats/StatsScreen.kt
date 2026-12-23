@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -65,13 +66,14 @@ import de.andrew4224.mediawidget.ui.common.SubPage
 import de.andrew4224.mediawidget.ui.common.SwitchRow
 import de.andrew4224.mediawidget.ui.common.colorScheme
 import de.andrew4224.mediawidget.ui.common.typography
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import java.time.format.TextStyle as DateTextStyle
 
 @Composable
@@ -176,7 +178,7 @@ private fun PeriodNavigation(state: StatsUiState, onPrevious: () -> Unit, onNext
 
 @Composable
 internal fun periodTitle(period: StatsPeriod, start: LocalDate, offset: Int): String {
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val medium = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     return when (period) {
         StatsPeriod.DAY -> when (offset) {
@@ -192,9 +194,13 @@ internal fun periodTitle(period: StatsPeriod, start: LocalDate, offset: Int): St
     }
 }
 
-private fun barLabels(period: StatsPeriod, start: LocalDate, count: Int): List<String> {
-    val locale = Locale.getDefault()
-    return List(count) { index ->
+private fun barLabels(
+    period: StatsPeriod,
+    start: LocalDate,
+    count: Int,
+    locale: Locale
+): List<String> =
+    List(count) { index ->
         when (period) {
             StatsPeriod.DAY -> if (index % 6 == 0) index.toString() else ""
             StatsPeriod.WEEK -> start.plusDays(index.toLong()).dayOfWeek
@@ -205,14 +211,14 @@ private fun barLabels(period: StatsPeriod, start: LocalDate, count: Int): List<S
                 .getDisplayName(DateTextStyle.NARROW, locale)
         }
     }
-}
 
 @Composable
 private fun StackedBarChart(state: StatsUiState) {
     val measurer = rememberTextMeasurer()
     val labelStyle = typography.labelSmall.copy(color = colorScheme.onSurfaceVariant)
     val axisColor = colorScheme.outlineVariant
-    val labels = barLabels(state.period, state.start, state.bars.size)
+    val labels =
+        barLabels(state.period, state.start, state.bars.size, LocalConfiguration.current.locales[0])
     val colors = state.apps.associate { it.packageName to Color(it.color) }
     val max = state.bars.maxOfOrNull { it.values.sum() } ?: 0L
     if (max > 0) {
@@ -418,7 +424,7 @@ private fun BoxScope.BackupToast(message: BackupMessage?, onShown: () -> Unit) {
         if (message == null) return@LaunchedEffect
         shown = message
         visible = true
-        delay(TOAST_DURATION_MS)
+        delay(TOAST_DURATION_MS.milliseconds)
         visible = false
         onShown()
     }
