@@ -126,7 +126,7 @@
     <string name="settings_percent">%1$d%%</string>
     <string name="settings_dp">%1$d dp</string>
     <string name="settings_progress_title">Playback progress</string>
-    <string name="settings_progress_invisible">The background opacity is 0 %, so the progress fill lies directly on your wallpaper and can hardly be seen there. It still costs battery; turn it off or raise the opacity.</string>
+    <string name="settings_progress_invisible" formatted="false">The background opacity is 0 %, so the progress fill lies directly on your wallpaper and can hardly be seen there. It still costs battery; turn it off or raise the opacity.</string>
     <string name="settings_progress_interval">Update interval</string>
     <string name="settings_off">Off</string>
     <string name="settings_seconds">%1$d s</string>
