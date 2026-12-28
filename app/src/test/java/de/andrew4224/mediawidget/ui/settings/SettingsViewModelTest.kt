@@ -26,6 +26,10 @@ class SettingsViewModelTest {
     private var retryDuration = 15
     private var retryInterval = 2
     private var coverColors = true
+    private var backgroundOpacity = 100
+    private var cornerRadius = 16
+    private var textSize = 100
+    private var ownColor: Int? = null
     private val mediaState = MutableStateFlow<MediaState>(MediaState.NoAccess)
     private var refreshMediaCalls = 0
     private var widgetUpdates = 0
@@ -48,6 +52,14 @@ class SettingsViewModelTest {
         saveRetryInterval = { retryInterval = it },
         loadCoverColors = { coverColors },
         saveCoverColors = { coverColors = it },
+        loadBackgroundOpacity = { backgroundOpacity },
+        saveBackgroundOpacity = { backgroundOpacity = it },
+        loadCornerRadius = { cornerRadius },
+        saveCornerRadius = { cornerRadius = it },
+        loadTextSize = { textSize },
+        saveTextSize = { textSize = it },
+        loadOwnColor = { ownColor },
+        saveOwnColor = { ownColor = it },
         loadPlayers = {
             knownPlayers.map {
                 PlayerOption(
@@ -252,6 +264,41 @@ class SettingsViewModelTest {
         assertFalse(viewModel.uiState.value.coverColors)
         assertEquals(1, refreshMediaCalls)
         assertEquals(1, widgetUpdates)
+    }
+
+    @Test
+    fun `changing opacity and corner radius saves them and updates widgets`() = runTest {
+        val viewModel = createViewModel()
+        collect(viewModel)
+
+        viewModel.setBackgroundOpacity(40)
+        viewModel.setCornerRadius(0)
+
+        assertEquals(40, backgroundOpacity)
+        assertEquals(0, cornerRadius)
+        assertEquals(40, viewModel.uiState.value.backgroundOpacity)
+        assertEquals(0, viewModel.uiState.value.cornerRadius)
+        assertEquals(2, widgetUpdates)
+    }
+
+    @Test
+    fun `changing text size and own color saves them and updates widgets`() = runTest {
+        val viewModel = createViewModel()
+        collect(viewModel)
+
+        viewModel.setTextSize(130)
+        viewModel.setOwnColor(0xFF1565C0.toInt())
+
+        assertEquals(130, textSize)
+        assertEquals(0xFF1565C0.toInt(), ownColor)
+        assertEquals(130, viewModel.uiState.value.textSize)
+        assertEquals(0xFF1565C0.toInt(), viewModel.uiState.value.ownColor)
+        assertEquals(2, widgetUpdates)
+
+        viewModel.setOwnColor(null)
+
+        assertEquals(null, ownColor)
+        assertEquals(null, viewModel.uiState.value.ownColor)
     }
 
     @Test

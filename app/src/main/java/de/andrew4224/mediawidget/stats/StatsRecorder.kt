@@ -56,6 +56,21 @@ object StatsRecorder {
         StatsDatabase.setBackup(context.applicationContext, enabled)
     }
 
+    /** Adds the plays of an exported file that are not stored yet; returns how many were added. */
+    internal suspend fun import(context: Context, records: List<PlayRecord>): Int =
+        withContext(dispatcher) {
+            val database = StatsDatabase.get(context)
+            val days = AppSettings.statsRetention(context)
+            val cutoff = if (days > 0) {
+                System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong())
+            } else {
+                Long.MIN_VALUE
+            }
+            val added = importable(records, database.importKeys(), cutoff)
+            database.insertAll(added)
+            added.size
+        }
+
     suspend fun clear(context: Context) = withContext(dispatcher) {
         StatsDatabase.get(context).deleteAll()
         tracker?.reset()

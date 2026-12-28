@@ -18,45 +18,64 @@ Many media widgets take up at least two rows on the home screen. Media Widget ne
 
 ## Features
 
+### Widget
+
 - Cover art, title, artist and playback controls in a single row
 - Long titles scroll so you can read them completely
 - Adapts its layout to the widget size, from 4x1 down to 1x1
 - Opens the player with a tap on the cover or title
 - Picks the active player automatically, preferring your favorites (Spotify by default)
-- Players you don't want can be turned off in the settings and are then ignored
 - Switch between several active players with a button next to the title; it shows which of them
-  is shown, e.g. 2/3. The player that played last is always number 1, the order of the others can
-  be changed by drag and drop in the settings
+  is shown, e.g. 2/3
 - Shows up to five extra buttons of the player next to the title, e.g. "Add to Liked Songs" in
-  Spotify, chosen per player in the settings
+  Spotify
 - Keeps showing the last track after the player has closed – tap play to resume
-- Shows a spinner on the play button while the player is starting
-- Previous and next start playback too when nothing is playing, with the same retries as play
-- Opens the player if playback still hasn't started a few seconds after a tap on play, previous or
-  next (2–10 seconds or off, adjustable in the settings)
+- Shows a spinner on the play button while the player is starting; previous and next start
+  playback too when nothing is playing
+- Opens the player if playback still hasn't started a few seconds after a tap (2–10 seconds or off)
 - Keeps the last title while the player briefly sends no track information, e.g. when switching
   songs
-- Shows the playback progress as a subtle fill behind the widget, with an adjustable update
-  interval (1–10 seconds or off)
-- Takes its background color from the album cover, or follows your system colors (Material You)
-- Optional listening statistics per day, week, month and year as bar charts in the colors of the
-  players, with the most played artists and titles of your favorites. Off by default, kept for as
-  long as you choose (1 month to forever) and only on your device, unless you include them in the
-  Android backup
+- Shows the playback progress as a subtle fill behind the widget (every 1–10 seconds or off)
+- Takes its background color from the album cover, your system colors (Material You) or a color
+  of your choice, with adjustable opacity, corner radius and text size – a live preview in the app
+  shows the result right away
+
+### App
+
+- **Home:** what's playing right now with a large cover in its colors and playback controls,
+  today's listening time in a ring compared to your usual day, this week at a glance, your streak
+  of days with music, the hour you listen most, recently played titles (a tap copies them) and
+  your players for a quick start. If the widget isn't on your home screen yet, it can be added
+  from here on most launchers
+- **Players:** turn players off, pick favorites, order them by drag and drop for the switch
+  button, choose their extra buttons and forget players you no longer use
+- **Statistics:** listening time per day, week, month and year with the trend against the period
+  before, averages, active days and a bar chart in the colors of the players; tap a bar for its
+  details. Also when you listen during the day and the week, and the most played and new artists
+  and titles, with full lists including a podium and a search
+- **Settings:** appearance of the widget, timing of the play button, notification access and
+  battery optimization
+
+### Privacy
+
+- Statistics are off by default. Titles and artists are only kept for your favorites, for as long
+  as you choose (1 month to forever)
+- They can be exported as CSV or JSON to a file of your choice and imported again, e.g. on a new
+  phone, and are only part of the Android backup if you turn that on
 - No network access, no tracking – nothing leaves your device
 
 ## Sizes
 
 The widget can be resized freely and picks the layout that fits:
 
-| Size                | Layout                                         |
-|---------------------|------------------------------------------------|
-| 4x1 (default), 4x2  | Cover, title, artist and controls              |
-| 2x3, 3x3 and larger | Cover on top, below it title, artist, controls |
-| 2x2                 | Title, artist and controls                     |
-| 1x2                 | Title, artist and play/pause                   |
-| 2x1                 | Controls only                                  |
-| 1x1                 | Play/pause only                                |
+| Size                     | Layout                                                 |
+|--------------------------|--------------------------------------------------------|
+| 4x1 (default), 3x1, 4x2  | Cover, title, artist and controls                      |
+| Very flat 3x1 or 4x1     | Cover, title and controls in one row                   |
+| 2x2, 2x3, 3x3 and larger | Cover on top, below it title, artist and controls      |
+| 2x1                      | Title, artist and controls, or only controls when flat |
+| 1x2                      | Title, artist and play/pause                           |
+| 1x1                      | Play/pause only                                        |
 
 The exact switch points depend on the cell size of your launcher.
 
@@ -64,7 +83,8 @@ The exact switch points depend on the cell size of your launcher.
 
 1. Download the latest APK from [Releases](https://github.com/Andrew4224/android-media-widget/releases) and install it.
 2. Open **Media Widget** and grant notification access. Android only shares which media is playing with apps that have it – notifications themselves are never read, stored or sent anywhere.
-3. Add the widget to your home screen.
+3. Add the widget to your home screen, either with **Add to home screen** on the Home tab or from
+   your launcher's widget list.
 
 > [!NOTE]
 > On Android 13 and later, the access may be blocked as a "restricted setting" because the app was
@@ -74,9 +94,10 @@ The exact switch points depend on the cell size of your launcher.
 
 ## Troubleshooting
 
-**The widget sometimes stops updating.** Android may be restricting the app in the background. Open
-the app info of **Media Widget**, go to **App battery usage** and choose **Unrestricted**. The exact
-names can differ depending on your device.
+**The widget sometimes stops updating.** Android may be restricting the app in the background. In
+**Media Widget**, open **Settings** → **Battery optimization**, go to **App battery usage** and
+choose
+**Unrestricted**. The exact names can differ depending on your device.
 
 ## Known limitations
 

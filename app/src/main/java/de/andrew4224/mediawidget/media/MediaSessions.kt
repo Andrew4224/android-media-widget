@@ -159,6 +159,15 @@ object MediaSessions {
         )
     }
 
+    /** The cover in full size, for the app's own screens; the widget only gets a small one. */
+    fun largeCover(context: Context, packageName: String): Bitmap? =
+        allActiveControllers(context).firstOrNull { it.packageName == packageName }?.metadata
+            ?.let { it.getBitmap(METADATA_KEY_ALBUM_ART) ?: it.getBitmap(METADATA_KEY_ART) }
+
+    /** Playback progress right now, independent of the widget's update interval. */
+    fun currentProgress(context: Context, packageName: String): Float? =
+        allActiveControllers(context).firstOrNull { it.packageName == packageName }?.progress()
+
     fun MediaController.title(): String? =
         metadata?.let {
             it.getString(METADATA_KEY_TITLE) ?: it.getString(METADATA_KEY_DISPLAY_TITLE)

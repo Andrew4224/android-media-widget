@@ -1,14 +1,9 @@
 package de.andrew4224.mediawidget.ui.stats
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,25 +12,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,136 +31,71 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import de.andrew4224.mediawidget.AppSettings
 import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
 import de.andrew4224.mediawidget.stats.Ranked
 import de.andrew4224.mediawidget.stats.StatsMode
 import de.andrew4224.mediawidget.stats.StatsPeriod
+import de.andrew4224.mediawidget.ui.common.ChoicePills
 import de.andrew4224.mediawidget.ui.common.Section
 import de.andrew4224.mediawidget.ui.common.SubPage
-import de.andrew4224.mediawidget.ui.common.SwitchRow
+import de.andrew4224.mediawidget.ui.common.TogglePill
 import de.andrew4224.mediawidget.ui.common.colorScheme
 import de.andrew4224.mediawidget.ui.common.typography
-import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle as DateTextStyle
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
-import java.time.format.TextStyle as DateTextStyle
+import kotlin.math.abs
 
 @Composable
 fun StatsScreen(
     state: StatsUiState,
-    onBack: () -> Unit,
     onPeriodChange: (StatsPeriod) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onModeChange: (StatsMode) -> Unit,
-    onRetentionChange: (Int) -> Unit,
-    onBackupChange: (Boolean) -> Unit,
-    onBackupMessageShown: () -> Unit,
-    onClear: () -> Unit,
+    onOpenSettings: () -> Unit,
     onShowAll: (TopListKind) -> Unit,
 ) {
+    var selectedBar by remember(state.period, state.start) { mutableStateOf<Int?>(null) }
     SubPage(
         stringResource(R.string.stats_title),
-        onBack,
-        overlay = { BackupToast(state.backupMessage, onBackupMessageShown) },
-    ) {
-        Section(stringResource(R.string.stats_listening_title)) {
-            PeriodChoice(state.period, onPeriodChange)
-            PeriodNavigation(state, onPrevious, onNext)
-            when {
-                !state.hasData -> Text(
-                    stringResource(
-                        if (state.mode == StatsMode.OFF) R.string.stats_off_hint else R.string.stats_nothing_recorded,
-                    ),
-                    style = typography.bodySmall,
+        actions = {
+            FilledTonalIconButton(onClick = onOpenSettings) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_settings),
+                    contentDescription = stringResource(R.string.stats_settings_title),
                 )
-
-                else -> {
-                    Text(
-                        stringResource(R.string.stats_total, formatDuration(state.totalMillis)),
-                        style = typography.titleSmall,
-                    )
-                    StackedBarChart(state)
-                    if (state.apps.isEmpty()) {
-                        Text(stringResource(R.string.stats_no_data), style = typography.bodySmall)
-                    }
-                    state.apps.forEach { AppRow(it, state.totalMillis) }
-                }
             }
-        }
-        RecordingSettings(state, onModeChange, onRetentionChange, onBackupChange, onClear)
-        TopListKind.entries.forEach { kind ->
-            val entries = kind.entries(state)
-            if (entries.isNotEmpty()) TopList(kind, entries) { onShowAll(kind) }
-        }
-    }
-}
-
-@Composable
-private fun PeriodChoice(selected: StatsPeriod, onSelect: (StatsPeriod) -> Unit) {
-    val periods = StatsPeriod.entries
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        periods.forEachIndexed { index, period ->
-            SegmentedButton(
-                selected = period == selected,
-                onClick = { onSelect(period) },
-                shape = SegmentedButtonDefaults.itemShape(index, periods.size),
-                icon = {},
-            ) {
-                Text(stringResource(period.label), maxLines = 1)
-            }
-        }
-    }
-}
-
-private val StatsPeriod.label: Int
-    get() = when (this) {
-        StatsPeriod.DAY -> R.string.stats_period_day
-        StatsPeriod.WEEK -> R.string.stats_period_week
-        StatsPeriod.MONTH -> R.string.stats_period_month
-        StatsPeriod.YEAR -> R.string.stats_period_year
-    }
-
-@Composable
-private fun PeriodNavigation(state: StatsUiState, onPrevious: () -> Unit, onNext: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onPrevious, enabled = state.canGoBack) {
-            Icon(
-                painter = painterResource(R.drawable.ic_arrow_back),
-                contentDescription = stringResource(R.string.cd_previous_period),
-            )
-        }
-        Text(
-            periodTitle(state.period, state.start, state.offset),
-            style = typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
+        },
+    ) {
+        ListeningCard(
+            state,
+            selectedBar,
+            onSelectBar = { selectedBar = if (it == selectedBar) null else it },
+            onPeriodChange = onPeriodChange,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onOpenSettings = onOpenSettings,
         )
-        IconButton(onClick = onNext, enabled = state.canGoForward) {
-            Icon(
-                painter = painterResource(R.drawable.ic_arrow_forward),
-                contentDescription = stringResource(R.string.cd_next_period),
-            )
-        }
+        if (state.totalMillis > 0 && state.hours.isNotEmpty()) ListeningTimes(state)
+        if (state.artists.isNotEmpty() || state.titles.isNotEmpty()) TopLists(state, onShowAll)
     }
 }
 
@@ -194,61 +117,171 @@ internal fun periodTitle(period: StatsPeriod, start: LocalDate, offset: Int): St
     }
 }
 
-private fun barLabels(
-    period: StatsPeriod,
-    start: LocalDate,
-    count: Int,
-    locale: Locale
-): List<String> =
-    List(count) { index ->
-        when (period) {
-            StatsPeriod.DAY -> if (index % 6 == 0) index.toString() else ""
-            StatsPeriod.WEEK -> start.plusDays(index.toLong()).dayOfWeek
-                .getDisplayName(DateTextStyle.SHORT, locale)
-
-            StatsPeriod.MONTH -> if (index % 7 == 0) (index + 1).toString() else ""
-            StatsPeriod.YEAR -> start.plusMonths(index.toLong()).month
-                .getDisplayName(DateTextStyle.NARROW, locale)
+@Composable
+private fun ListeningTimes(state: StatsUiState) {
+    val locale = LocalConfiguration.current.locales[0]
+    val hasWeekdays = state.weekdays.any { it.second > 0 }
+    var byWeekday by rememberSaveable { mutableStateOf(false) }
+    var selected by remember(state.period, state.start, byWeekday) { mutableStateOf<Int?>(null) }
+    Section(stringResource(R.string.stats_times_title)) {
+        if (hasWeekdays) {
+            TwoChoices(
+                R.string.stats_time_of_day,
+                R.string.stats_weekdays,
+                second = byWeekday,
+                onSelect = { byWeekday = it },
+            )
         }
+        val showWeekdays = byWeekday && hasWeekdays
+        val values = if (showWeekdays) state.weekdays.map { it.second } else state.hours
+        fun name(index: Int) = if (showWeekdays) {
+            state.weekdays[index].first.getDisplayName(DateTextStyle.FULL, locale)
+        } else {
+            hourRange(index, locale)
+        }
+
+        val peak = values.indices.maxBy { values[it] }
+        Text(
+            selected?.let {
+                stringResource(R.string.stats_bar_title, name(it), formatDuration(values[it]))
+            } ?: stringResource(
+                if (showWeekdays) R.string.stats_peak_weekday else R.string.stats_peak_hour,
+                name(peak)
+            ),
+            style = typography.bodySmall,
+            color = colorScheme.onSurfaceVariant,
+        )
+        SimpleBarChart(
+            values = values,
+            labels = if (showWeekdays) {
+                state.weekdays.map { it.first.getDisplayName(DateTextStyle.SHORT, locale) }
+            } else {
+                List(24) { if (it % 6 == 0) it.toString() else "" }
+            },
+            highlight = selected ?: peak,
+            onSelect = { selected = if (it == selected) null else it },
+        )
+    }
+}
+
+/** Two options as pills; [second] tells whether the second one is selected. */
+@Composable
+private fun TwoChoices(first: Int, secondLabel: Int, second: Boolean, onSelect: (Boolean) -> Unit) =
+    ChoicePills(listOf(false, true), second, onSelect) {
+        stringResource(if (it) secondLabel else first)
     }
 
+internal fun hourRange(hour: Int, locale: Locale): String {
+    val format = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+    return "${format.format(LocalTime.of(hour, 0))} – ${
+        format.format(
+            LocalTime.of(
+                (hour + 1) % 24,
+                0
+            )
+        )
+    }"
+}
+
+/** What a bar of the main chart stands for: an hour, a day or a month. */
 @Composable
-private fun StackedBarChart(state: StatsUiState) {
+internal fun barTitle(period: StatsPeriod, start: LocalDate, index: Int): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return when (period) {
+        StatsPeriod.DAY -> hourRange(index, locale)
+        StatsPeriod.WEEK, StatsPeriod.MONTH ->
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
+                .format(start.plusDays(index.toLong()))
+
+        StatsPeriod.YEAR -> DateTimeFormatter.ofPattern("LLLL yyyy", locale)
+            .format(start.plusMonths(index.toLong()))
+    }
+}
+
+@Composable
+internal fun comparison(state: StatsUiState, previousMillis: Long): String {
+    val reference = stringResource(
+        if (state.offset == 0) {
+            when (state.period) {
+                StatsPeriod.DAY -> R.string.stats_reference_day_now
+                StatsPeriod.WEEK -> R.string.stats_reference_week_now
+                StatsPeriod.MONTH -> R.string.stats_reference_month_now
+                StatsPeriod.YEAR -> R.string.stats_reference_year_now
+            }
+        } else {
+            when (state.period) {
+                StatsPeriod.DAY -> R.string.stats_reference_day
+                StatsPeriod.WEEK -> R.string.stats_reference_week
+                StatsPeriod.MONTH -> R.string.stats_reference_month
+                StatsPeriod.YEAR -> R.string.stats_reference_year
+            }
+        },
+    )
+    val difference = state.totalMillis - previousMillis
+    return when {
+        abs(difference) < TimeUnit.MINUTES.toMillis(1) ->
+            stringResource(R.string.stats_compare_same, reference)
+
+        difference > 0 -> stringResource(
+            R.string.stats_compare_more,
+            formatDuration(difference),
+            reference
+        )
+
+        else -> stringResource(R.string.stats_compare_less, formatDuration(-difference), reference)
+    }
+}
+
+/** Reports which of [count] equally wide bars was tapped. */
+@Composable
+internal fun Modifier.barTaps(count: Int, onSelect: (Int) -> Unit): Modifier {
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    return pointerInput(count) {
+        detectTapGestures { offset ->
+            if (count > 0) currentOnSelect(
+                (offset.x / size.width * count).toInt().coerceIn(0, count - 1)
+            )
+        }
+    }
+}
+
+internal const val UNSELECTED_ALPHA = 0.35f
+
+/** Single-colored bars; [highlight] is drawn stronger than the rest. */
+@Composable
+private fun SimpleBarChart(
+    values: List<Long>,
+    labels: List<String>,
+    highlight: Int,
+    onSelect: (Int) -> Unit,
+) {
     val measurer = rememberTextMeasurer()
     val labelStyle = typography.labelSmall.copy(color = colorScheme.onSurfaceVariant)
     val axisColor = colorScheme.outlineVariant
-    val labels =
-        barLabels(state.period, state.start, state.bars.size, LocalConfiguration.current.locales[0])
-    val colors = state.apps.associate { it.packageName to Color(it.color) }
-    val max = state.bars.maxOfOrNull { it.values.sum() } ?: 0L
-    if (max > 0) {
-        Text(formatDuration(max), style = labelStyle)
-    }
+    val strong = colorScheme.primary
+    val weak = strong.copy(alpha = UNSELECTED_ALPHA)
+    val max = values.maxOrNull() ?: 0L
+    if (max > 0) Text(formatDuration(max), style = labelStyle)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(160.dp),
+            .height(120.dp)
+            .barTaps(values.size, onSelect),
     ) {
         val labelHeight = 18.dp.toPx()
         val chartHeight = size.height - labelHeight
-        val slot = size.width / state.bars.size.coerceAtLeast(1)
+        val slot = size.width / values.size.coerceAtLeast(1)
         val barWidth = slot * 0.7f
-        drawLine(axisColor, Offset(0f, 0f), Offset(size.width, 0f))
         drawLine(axisColor, Offset(0f, chartHeight), Offset(size.width, chartHeight))
-        state.bars.forEachIndexed { index, bar ->
+        values.forEachIndexed { index, value ->
             val x = index * slot + (slot - barWidth) / 2
-            var top = chartHeight
-            if (max > 0) {
-                state.apps.forEach { app ->
-                    val millis = bar[app.packageName] ?: return@forEach
-                    val height = millis.toFloat() / max * chartHeight
-                    top -= height
-                    drawRect(
-                        colors.getValue(app.packageName),
-                        Offset(x, top),
-                        Size(barWidth, height)
-                    )
-                }
+            if (max > 0 && value > 0) {
+                val height = value.toFloat() / max * chartHeight
+                drawRect(
+                    if (index == highlight) strong else weak,
+                    Offset(x, chartHeight - height),
+                    Size(barWidth, height),
+                )
             }
             val label = labels[index]
             if (label.isNotEmpty()) {
@@ -261,242 +294,224 @@ private fun StackedBarChart(state: StatsUiState) {
     }
 }
 
+/** Most played artists or titles, optionally only the new ones, with a page for the full list. */
 @Composable
-private fun AppRow(app: AppShare, totalMillis: Long) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(12.dp)
-                .clip(CircleShape)
-                .background(Color(app.color)),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(app.label, modifier = Modifier.weight(1f))
+private fun TopLists(state: StatsUiState, onShowAll: (TopListKind) -> Unit) {
+    var showTitles by rememberSaveable { mutableStateOf(false) }
+    var onlyNew by rememberSaveable { mutableStateOf(false) }
+    val hasNew = state.newArtists.isNotEmpty() || state.newTitles.isNotEmpty()
+    val kind = when {
+        onlyNew && hasNew && showTitles -> TopListKind.NEW_TITLES
+        onlyNew && hasNew -> TopListKind.NEW_ARTISTS
+        showTitles -> TopListKind.TITLES
+        else -> TopListKind.ARTISTS
+    }
+    val entries = kind.entries(state)
+    Section(stringResource(R.string.stats_top_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f)) {
+                TwoChoices(
+                    R.string.stats_artists,
+                    R.string.stats_titles,
+                    second = showTitles,
+                    onSelect = { showTitles = it },
+                )
+            }
+            if (hasNew) {
+                TogglePill(stringResource(R.string.stats_only_new), onlyNew) { onlyNew = it }
+            }
+        }
+        val top = entries.firstOrNull()
+        if (top == null) {
+            Text(stringResource(R.string.stats_no_data), style = typography.bodySmall)
+        } else {
+            TopEntry(top, kind.isTitles)
+            entries.drop(1).take(TOP_COUNT - 1).forEachIndexed { index, entry ->
+                RankedRow(index + 2, entry, kind.isTitles, maxMillis = top.millis)
+            }
+        }
+        if (entries.size > TOP_COUNT) {
+            TextButton(onClick = { onShowAll(kind) }, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.stats_show_all, entries.size))
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
         Text(
-            stringResource(
-                R.string.stats_share,
-                formatDuration(app.millis),
-                (app.millis * 100f / totalMillis.coerceAtLeast(1)).roundToInt(),
-            ),
+            stringResource(kind.hint),
             style = typography.bodySmall,
             color = colorScheme.onSurfaceVariant,
         )
     }
 }
 
+/** Number one, larger and on a colored card. */
 @Composable
-private fun TopList(kind: TopListKind, entries: List<Ranked>, onShowAll: () -> Unit) {
-    Section(stringResource(kind.title)) {
-        entries.take(TOP_COUNT).forEachIndexed { index, entry -> RankedRow(index + 1, entry) }
-        Text(stringResource(R.string.stats_top_hint), style = typography.bodySmall)
-        if (entries.size > TOP_COUNT) {
-            OutlinedButton(onClick = onShowAll) {
-                Text(stringResource(R.string.stats_show_all, entries.size))
+private fun TopEntry(entry: Ranked, isTitle: Boolean) {
+    val container = colorScheme.primaryContainer
+    val content = colorScheme.onPrimaryContainer
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(
+                Brush.horizontalGradient(listOf(container, container.copy(alpha = 0.55f))),
+            )
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(entry.name, isTitle, size = 56.dp)
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.stats_number_one),
+                style = typography.labelMedium,
+                color = content.copy(alpha = 0.75f),
+            )
+            Text(
+                entry.name,
+                style = typography.titleLarge,
+                color = content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (entry.detail != null) {
+                Text(
+                    entry.detail,
+                    style = typography.bodyMedium,
+                    color = content.copy(alpha = 0.75f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
+        Spacer(Modifier.width(12.dp))
+        Text(formatDuration(entry.millis), style = typography.titleMedium, color = content)
     }
 }
 
-private const val TOP_COUNT = 10
+private const val TOP_COUNT = 5
 
-/** The two lists of most played artists and titles; both have a page with the full list. */
+/** The lists of most played and of new artists and titles; each has a page with the full list. */
 enum class TopListKind {
-    ARTISTS, TITLES;
+    ARTISTS, TITLES, NEW_ARTISTS, NEW_TITLES;
 
     val title: Int
-        get() = if (this == ARTISTS) R.string.stats_top_artists else R.string.stats_top_titles
+        get() = when (this) {
+            ARTISTS -> R.string.stats_top_artists
+            TITLES -> R.string.stats_top_titles
+            NEW_ARTISTS -> R.string.stats_new_artists
+            NEW_TITLES -> R.string.stats_new_titles
+        }
 
-    fun entries(state: StatsUiState): List<Ranked> =
-        if (this == ARTISTS) state.artists else state.titles
+    val isTitles: Boolean get() = this == TITLES || this == NEW_TITLES
+
+    val hint: Int
+        get() = if (this == ARTISTS || this == TITLES) R.string.stats_top_hint else R.string.stats_new_hint
+
+    fun entries(state: StatsUiState): List<Ranked> = when (this) {
+        ARTISTS -> state.artists
+        TITLES -> state.titles
+        NEW_ARTISTS -> state.newArtists
+        NEW_TITLES -> state.newTitles
+    }
 }
 
+/** A place of a top list; with [maxMillis] a bar shows how it compares to number one. */
 @Composable
-internal fun RankedRow(rank: Int, entry: Ranked) {
+internal fun RankedRow(rank: Int, entry: Ranked, isTitle: Boolean, maxMillis: Long? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("$rank.", modifier = Modifier.width(32.dp), color = colorScheme.primary)
+        Text(
+            rank.toString(),
+            style = typography.labelLarge,
+            color = colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(28.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Avatar(entry.name, isTitle, size = 40.dp)
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(entry.name, maxLines = 1)
+            Text(
+                entry.name,
+                style = typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (entry.detail != null) {
                 Text(
                     entry.detail,
                     style = typography.bodySmall,
                     color = colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (maxMillis != null && maxMillis > 0) {
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { (entry.millis.toFloat() / maxMillis).coerceIn(0f, 1f) },
+                    color = colorScheme.primary,
+                    trackColor = colorScheme.surfaceContainerHighest,
+                    drawStopIndicator = {},
+                    gapSize = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape),
                 )
             }
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             formatDuration(entry.millis),
-            style = typography.bodySmall,
-            color = colorScheme.onSurfaceVariant
+            style = typography.labelLarge,
+            color = colorScheme.onSurfaceVariant,
         )
     }
 }
 
+/** The initial of an artist, or a note for a title, on a color picked from the name. */
 @Composable
-private fun RecordingSettings(
-    state: StatsUiState,
-    onModeChange: (StatsMode) -> Unit,
-    onRetentionChange: (Int) -> Unit,
-    onBackupChange: (Boolean) -> Unit,
-    onClear: () -> Unit,
-) {
-    var confirmClear by rememberSaveable { mutableStateOf(false) }
-    var pendingBackup by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    Section(stringResource(R.string.stats_recording_title)) {
-        Column {
-            StatsMode.entries.forEach { mode ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(
-                            selected = mode == state.mode,
-                            role = Role.RadioButton,
-                            onClick = { onModeChange(mode) },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = mode == state.mode, onClick = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(mode.label))
-                }
-            }
-        }
-        Text(stringResource(R.string.stats_recording_text), style = typography.bodySmall)
-        Text(stringResource(R.string.stats_retention_title))
-        RetentionChoice(state.retentionDays, onRetentionChange)
-        SwitchRow(stringResource(R.string.stats_backup), state.backup) { pendingBackup = it }
-        Text(stringResource(R.string.stats_backup_text), style = typography.bodySmall)
-        OutlinedButton(onClick = { confirmClear = true }) {
-            Text(stringResource(R.string.stats_delete))
-        }
-    }
-    pendingBackup?.let { enable ->
-        AlertDialog(
-            onDismissRequest = { pendingBackup = null },
-            title = {
-                Text(stringResource(if (enable) R.string.stats_backup_on_title else R.string.stats_backup_off_title))
-            },
-            text = {
-                Text(stringResource(if (enable) R.string.stats_backup_on_text else R.string.stats_backup_off_text))
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingBackup = null
-                    onBackupChange(enable)
-                }) {
-                    Text(stringResource(if (enable) R.string.stats_backup_on_confirm else R.string.stats_backup_off_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingBackup = null }) {
-                    Text(stringResource(R.string.stats_cancel))
-                }
-            },
-        )
-    }
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.stats_delete_confirm_title)) },
-            text = { Text(stringResource(R.string.stats_delete_confirm_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmClear = false
-                    onClear()
-                }) { Text(stringResource(R.string.stats_delete_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) {
-                    Text(stringResource(R.string.stats_cancel))
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun BoxScope.BackupToast(message: BackupMessage?, onShown: () -> Unit) {
-    var shown by remember { mutableStateOf<BackupMessage?>(null) }
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(message) {
-        if (message == null) return@LaunchedEffect
-        shown = message
-        visible = true
-        delay(TOAST_DURATION_MS.milliseconds)
-        visible = false
-        onShown()
-    }
-    AnimatedVisibility(
-        visible = visible,
-        enter = slideInVertically { it * 2 } + fadeIn(),
-        exit = slideOutVertically { it * 2 } + fadeOut(),
+internal fun Avatar(name: String, isTitle: Boolean, size: Dp) {
+    val colors = listOf(
+        colorScheme.primaryContainer to colorScheme.onPrimaryContainer,
+        colorScheme.secondaryContainer to colorScheme.onSecondaryContainer,
+        colorScheme.tertiaryContainer to colorScheme.onTertiaryContainer,
+    )
+    val (container, content) = colors[Math.floorMod(name.hashCode(), colors.size)]
+    Box(
         modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(16.dp),
+            .size(size)
+            .clip(if (isTitle) MaterialTheme.shapes.small else CircleShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        container,
+                        content.copy(alpha = 0.25f).compositeOver(container)
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        val failed = shown == BackupMessage.FAILED
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (failed) colorScheme.error else colorResource(R.color.toast_success),
-            contentColor = if (failed) colorScheme.onError else Color.White,
-            shadowElevation = 6.dp,
-        ) {
+        if (isTitle) {
+            Icon(
+                painter = painterResource(R.drawable.ic_music_note),
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(size / 2),
+            )
+        } else {
             Text(
-                stringResource(
-                    when (shown) {
-                        BackupMessage.INCLUDED -> R.string.stats_backup_done_on
-                        BackupMessage.DEVICE_ONLY -> R.string.stats_backup_done_off
-                        else -> R.string.stats_backup_failed
-                    },
-                ),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                name.trim().firstOrNull()?.uppercase() ?: "?",
+                style = if (size > 48.dp) typography.headlineSmall else typography.titleMedium,
+                color = content,
             )
         }
     }
-}
-
-private const val TOAST_DURATION_MS = 3_000L
-
-internal val StatsMode.label: Int
-    get() = when (this) {
-        StatsMode.OFF -> R.string.stats_mode_off
-        StatsMode.FAVORITES -> R.string.stats_mode_favorites
-        StatsMode.ENABLED -> R.string.stats_mode_enabled
-        StatsMode.ALL -> R.string.stats_mode_all
-    }
-
-@Composable
-private fun RetentionChoice(selected: Int, onSelect: (Int) -> Unit) {
-    val options = AppSettings.STATS_RETENTIONS
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, days ->
-            SegmentedButton(
-                selected = days == selected,
-                onClick = { onSelect(days) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                icon = {},
-            ) {
-                Text(shortRetention(days), maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun shortRetention(days: Int): String = when {
-    days == 0 -> stringResource(R.string.stats_keep_forever_short)
-    days % 365 == 0 -> stringResource(R.string.stats_keep_years_short, days / 365)
-    else -> stringResource(R.string.stats_keep_months_short, days / 30)
-}
-
-/** "Kept for 1 year" and the like, for the summary on the main page. */
-@Composable
-internal fun retentionSummary(days: Int): String = when {
-    days == 0 -> stringResource(R.string.stats_keep_forever)
-    days % 365 == 0 -> pluralStringResource(R.plurals.stats_keep_years, days / 365, days / 365)
-    else -> pluralStringResource(R.plurals.stats_keep_months, days / 30, days / 30)
 }
 
 @Composable
@@ -535,18 +550,14 @@ private fun StatsScreenPreview() {
                     hour
                 ),
             ),
+            hours = List(24) { hour * (it % 8) / 4 },
             hasData = true,
             canGoBack = true,
         ),
-        onBack = {},
         onPeriodChange = {},
         onPrevious = {},
         onNext = {},
-        onModeChange = {},
-        onRetentionChange = {},
-        onBackupChange = {},
-        onBackupMessageShown = {},
-        onClear = {},
+        onOpenSettings = {},
         onShowAll = {},
     )
 }

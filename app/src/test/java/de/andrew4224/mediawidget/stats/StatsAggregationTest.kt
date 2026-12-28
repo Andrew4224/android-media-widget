@@ -96,4 +96,50 @@ class StatsAggregationTest {
         const val PODCASTS = "com.example.podcasts"
         const val SPOTIFY = "com.spotify.music"
     }
+
+    @Test
+    fun `listening time is split at hour boundaries`() {
+        val start = today.atTime(17, 30).atZone(zone).toInstant().toEpochMilli()
+        val record = PlayRecord("a", start, start + hour)
+        val dayStart = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        val totals = hourTotals(listOf(record), dayStart, dayStart + 24 * hour, zone)
+        assertEquals(hour / 2, totals[17])
+        assertEquals(hour / 2, totals[18])
+        assertEquals(hour, totals.sum())
+    }
+
+    @Test
+    fun `weekday averages divide by how often the weekday occurs`() {
+        val monday = LocalDate.of(2026, 12, 7)
+        fun at(date: LocalDate) = date.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        val records = listOf(
+            PlayRecord("a", at(monday), at(monday) + 2 * hour),
+            PlayRecord("a", at(monday.plusWeeks(1)), at(monday.plusWeeks(1)) + 2 * hour),
+            PlayRecord("a", at(monday.plusDays(1)), at(monday.plusDays(1)) + hour),
+        )
+        val averages = weekdayAverages(records, monday, monday.plusDays(13), zone)
+        assertEquals(2 * hour, averages[DayOfWeek.MONDAY])
+        assertEquals(hour / 2, averages[DayOfWeek.TUESDAY])
+        assertEquals(0L, averages[DayOfWeek.SUNDAY])
+    }
+
+    @Test
+    fun `only artists and titles not played before are new`() {
+        val artists = listOf(Ranked("A", null, hour), Ranked("C", null, hour))
+        assertEquals(listOf(Ranked("C", null, hour)), newArtists(artists, listOf("A, B")))
+        val titles = listOf(Ranked("Song", "A", hour), Ranked("Song", "C", hour))
+        assertEquals(
+            listOf(Ranked("Song", "C", hour)),
+            newTitles(titles, setOf("Song" to "A")),
+        )
+    }
+
+    @Test
+    fun `streak counts days in a row and ignores a today without listening`() {
+        val minute = TimeUnit.MINUTES.toMillis(1)
+        assertEquals(2, listeningStreak(listOf(minute, 0, minute, 5 * minute, 0)))
+        assertEquals(3, listeningStreak(listOf(minute, minute, minute)))
+        assertEquals(0, listeningStreak(listOf(minute, 0, 0)))
+        assertEquals(0, listeningStreak(emptyList()))
+    }
 }

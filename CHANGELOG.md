@@ -7,8 +7,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7] - 2026-12-28
+
+### Added
+
+- The opacity of the widget background can be chosen in the appearance settings (100 % down to 0 %),
+  so the wallpaper can shine through.
+  With 0 % and the playback progress turned on, the settings warn that the progress fill can
+  hardly be seen on the wallpaper.
+- The cover has a soft shadow.
+- The corner radius of the widget can be chosen in the appearance settings (0 to 32 dp, 16 dp by
+  default). Rounded corners need Android 12 or later.
+- The statistics show when you listen: the listening time per hour of the day for a week, month or
+  year, and the average per weekday for a month or year, each with the busiest hour or day.
+- The statistics can be exported as CSV or JSON to a file of your choice, with player, start, end,
+  duration, title and artist of every recorded play.
+- Exported files can be imported again, e.g. on a new phone. Plays that are already recorded or
+  older than the time the statistics are kept are skipped.
+- The text size of title and artist can be chosen in the appearance settings (small, normal, large
+  or huge).
+- An own widget color can be chosen from a palette in the appearance settings. It replaces the
+  system colors and is also used when the cover color is on but a track has no cover.
+- The statistics compare the listening time with the period before; for the current period up to
+  the same point in time, e.g. "yesterday by this time".
+- A tap on a bar of the statistics shows its date or hour with the time per player. The charts by
+  time of day and weekday show the time of the tapped bar as well.
+- New lists of the artists and titles played for the first time in the chosen period.
+
+### Fixed
+
+- Going back to a page, or switching back to a tab, shows it where it was left instead of
+  scrolling to the top.
+- Narrow but tall widgets such as 2x2 and 2x3 now show the cover on top when there is room for it,
+  instead of very tall buttons.
+- The buttons no longer stretch over the whole height of tall widgets; they stay at most 64 dp
+  high, with title, artist and buttons centered.
+- In very flat widgets the title could disappear completely next to the cover and buttons, e.g.
+  at 3x1. The title now always keeps its room; the buttons get narrower and, if needed, the cover
+  is left out.
+- With a larger text size, title and artist switch to one line in time, so the buttons below them
+  keep a usable height, also when the player's extra buttons sit next to the title.
+
 ### Changed
 
+- The statistics page is shorter: recording, backup, export, import and deleting moved to their own
+  page "Recording and data". Most played and new artists and titles share one list with a switch
+  between artists and titles, showing the top 5. Time of day and weekdays share one chart with a
+  switch.
+- New app layout with a bottom bar: Home, Players, Statistics and Settings. Home shows the current
+  track with a large cover in its colors, playback controls and the progress; today's listening
+  time in a ring that fills up to your usual daily amount; this week with a bar for each of the
+  last seven days; your streak of days with music and the hour you listen most; the recently
+  played titles, which are copied with a tap to find a song again; whether the widget is placed
+  (with a button to add it, where the launcher supports it) and your players for a quick start.
+  The tiles open the matching period of the statistics. The most played artists and titles have a
+  new look with number one highlighted, initials and bars compared to number one.
+  The listening time card shows the total in large type with a trend badge, the average per
+  hour, day or month, how many of them had music and the busiest one; the chart has rounded bars,
+  a dashed average line and a label above the tapped bar, and each player is listed with its icon
+  and share. The full lists show their totals, the top three on a podium and a rounded search, and
+  can
+  switch between day, week, month and year and go back and forth just like the statistics page. The
+  whole app has a new look: larger titles,
+  rounded cards, grouped settings with icons, and a collapsible explanation on the players,
+  appearance and play button pages. Choices are shown as pills that wrap instead of cramped
+  segmented buttons, so no label is cut off any more. The appearance page shows a live preview of
+  the widget.
 - Updated dependencies: Compose BOM 2026.12.00, fragment 1.9.2, coreKtx 1.20.0 and kotlin 2.5.0.
 
 ## [0.6] - 2026-12-23
@@ -192,8 +256,9 @@ First public release.
 - Settings screen showing the notification access status and the detected session.
 - GitHub Actions workflows for CI builds and signed tag releases.
 
-[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.6...HEAD
+[Unreleased]: https://github.com/Andrew4224/android-media-widget/compare/v0.7...HEAD
 
+[0.7]: https://github.com/Andrew4224/android-media-widget/compare/v0.6...v0.7
 [0.6]: https://github.com/Andrew4224/android-media-widget/compare/v0.5...v0.6
 [0.5]: https://github.com/Andrew4224/android-media-widget/compare/v0.4...v0.5
 [0.4]: https://github.com/Andrew4224/android-media-widget/compare/v0.3.1...v0.4

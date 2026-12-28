@@ -25,6 +25,10 @@ object AppSettings {
     private const val KEY_RETRY_INTERVAL = "retry_interval"
     private const val KEY_OPEN_PLAYER_IF_NOT_STARTED = "open_player_if_not_started"
     private const val KEY_COVER_COLORS = "cover_colors"
+    private const val KEY_BACKGROUND_OPACITY = "background_opacity"
+    private const val KEY_CORNER_RADIUS = "corner_radius"
+    private const val KEY_TEXT_SIZE = "text_size"
+    private const val KEY_OWN_COLOR = "own_color"
     private const val KEY_STATS_MODE = "stats_mode"
     private const val KEY_STATS_RETENTION = "stats_retention"
     private const val KEY_STATS_BACKUP = "stats_backup"
@@ -94,6 +98,51 @@ object AppSettings {
 
     fun setCoverColors(context: Context, enabled: Boolean) =
         prefs(context).edit { putBoolean(KEY_COVER_COLORS, enabled) }
+
+    /** Selectable background opacities in percent. */
+    val BACKGROUND_OPACITIES = listOf(100, 80, 60, 40, 20, 0)
+    const val DEFAULT_BACKGROUND_OPACITY = 100
+
+    fun backgroundOpacity(context: Context): Int =
+        prefs(context).getInt(KEY_BACKGROUND_OPACITY, DEFAULT_BACKGROUND_OPACITY)
+
+    fun setBackgroundOpacity(context: Context, percent: Int) =
+        prefs(context).edit { putInt(KEY_BACKGROUND_OPACITY, percent) }
+
+    /** Selectable corner radii of the widget in dp. */
+    val CORNER_RADII = listOf(0, 8, 16, 24, 32)
+    const val DEFAULT_CORNER_RADIUS = 16
+
+    fun cornerRadius(context: Context): Int =
+        prefs(context).getInt(KEY_CORNER_RADIUS, DEFAULT_CORNER_RADIUS)
+
+    fun setCornerRadius(context: Context, dp: Int) =
+        prefs(context).edit { putInt(KEY_CORNER_RADIUS, dp) }
+
+    /** Selectable text sizes of title and artist in percent of the normal size. */
+    val TEXT_SIZES = listOf(85, 100, 115, 130)
+    const val DEFAULT_TEXT_SIZE = 100
+
+    fun textSize(context: Context): Int = prefs(context).getInt(KEY_TEXT_SIZE, DEFAULT_TEXT_SIZE)
+
+    fun setTextSize(context: Context, percent: Int) =
+        prefs(context).edit { putInt(KEY_TEXT_SIZE, percent) }
+
+    /** Selectable own widget colors as ARGB; they replace the system colors. */
+    val OWN_COLORS = listOf(
+        0xFF1DB954, 0xFF2E7D32, 0xFF00838F, 0xFF1565C0, 0xFF5E35B1,
+        0xFFAD1457, 0xFFC62828, 0xFFEF6C00, 0xFFF9A825, 0xFF5D4037,
+        0xFF424242, 0xFF121212, 0xFFF5F5F5,
+    ).map { it.toInt() }
+
+    /** Null uses the system colors. */
+    fun ownColor(context: Context): Int? = prefs(context).let {
+        if (it.contains(KEY_OWN_COLOR)) it.getInt(KEY_OWN_COLOR, 0) else null
+    }
+
+    fun setOwnColor(context: Context, color: Int?) = prefs(context).edit {
+        if (color == null) remove(KEY_OWN_COLOR) else putInt(KEY_OWN_COLOR, color)
+    }
 
     fun retryDuration(context: Context): Int =
         prefs(context).getInt(KEY_RETRY_DURATION, DEFAULT_RETRY_DURATION)

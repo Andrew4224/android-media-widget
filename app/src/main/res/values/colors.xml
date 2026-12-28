@@ -13,6 +13,7 @@
     <color name="widget_button_frame_on_light">#59000000</color>
     <color name="widget_button_frame_on_dark">#59FFFFFF</color>
     <color name="widget_button_frame">#59000000</color>
+    <color name="widget_cover_shadow">#0F000000</color>
 
     <color name="widget_preview_background">#FFEADDFF</color>
     <color name="widget_preview_progress">#14000000</color>

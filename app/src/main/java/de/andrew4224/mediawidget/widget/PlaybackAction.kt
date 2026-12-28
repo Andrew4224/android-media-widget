@@ -19,66 +19,12 @@ import de.andrew4224.mediawidget.media.StartingPlayback
 /** Handles the widget buttons; previous and next also start playback like play when nothing plays. */
 class PlaybackAction : ActionCallback {
 
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        MediaListenerService.ensureConnected(context)
-
-        val shownPackage = (MediaRepository.state.value as? MediaState.Active)?.packageName
-        if (parameters[COMMAND] == SWITCH_PLAYER) {
-            MediaSessions.switchPlayer(context, shownPackage)
-            MediaRepository.refreshAndUpdateWidgets(context)
-            return
-        }
-        if (parameters[COMMAND] == CUSTOM_ACTION) {
-            parameters[ACTION]?.let {
-                MediaSessions.find(context, shownPackage)?.transportControls?.sendCustomAction(
-                    it,
-                    null
-                )
-            }
-            MediaRepository.refreshAndUpdateWidgets(context)
-            return
-        }
-        val controller = MediaSessions.find(context, shownPackage)
-        when {
-            controller != null -> {
-                val controls = controller.transportControls
-                val playing = controller.isPlaying()
-                when (parameters[COMMAND]) {
-                    PREVIOUS -> controls.skipToPrevious()
-                    NEXT -> controls.skipToNext()
-                    PLAY_PAUSE -> if (playing) {
-                        StartingPlayback.stop()
-                        PendingPlay.cancel()
-                        controls.pause()
-                    }
-                }
-                if (!playing) {
-                    MediaRepository.startPlayback(context)
-                    PendingPlay.request(context, controller.packageName)
-                    PendingPlay.startIfReady(listOf(controller))
-                }
-            }
-
-            MediaSessions.hasIgnoredSession(context) ->
-                Log.i(
-                    TAG,
-                    "Only ignored players have a session, dropping command ${parameters[COMMAND]}"
-                )
-
-            else -> {
-                Log.i(TAG, "No media session for command ${parameters[COMMAND]}, sending media key")
-                val keyCode = when (parameters[COMMAND]) {
-                    PREVIOUS -> KEYCODE_MEDIA_PREVIOUS
-                    NEXT -> KEYCODE_MEDIA_NEXT
-                    else -> KEYCODE_MEDIA_PLAY
-                }
-                MediaRepository.startPlayback(context)
-                shownPackage?.let { PendingPlay.request(context, it) }
-                MediaSessions.dispatchMediaKey(context, keyCode)
-            }
-        }
-        MediaRepository.refreshAndUpdateWidgets(context)
-    }
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) =
+        send(context, parameters[COMMAND], parameters[ACTION])
 
     companion object {
         private const val TAG = "PlaybackAction"
@@ -89,5 +35,67 @@ class PlaybackAction : ActionCallback {
         const val NEXT = "next"
         const val SWITCH_PLAYER = "switch_player"
         const val CUSTOM_ACTION = "custom_action"
+
+        /** Runs a widget button [command]; the app's own controls use it as well. */
+        fun send(context: Context, command: String?, action: String? = null) {
+            MediaListenerService.ensureConnected(context)
+
+            val shownPackage = (MediaRepository.state.value as? MediaState.Active)?.packageName
+            if (command == SWITCH_PLAYER) {
+                MediaSessions.switchPlayer(context, shownPackage)
+                MediaRepository.refreshAndUpdateWidgets(context)
+                return
+            }
+            if (command == CUSTOM_ACTION) {
+                action?.let {
+                    MediaSessions.find(context, shownPackage)?.transportControls?.sendCustomAction(
+                        it,
+                        null
+                    )
+                }
+                MediaRepository.refreshAndUpdateWidgets(context)
+                return
+            }
+            val controller = MediaSessions.find(context, shownPackage)
+            when {
+                controller != null -> {
+                    val controls = controller.transportControls
+                    val playing = controller.isPlaying()
+                    when (command) {
+                        PREVIOUS -> controls.skipToPrevious()
+                        NEXT -> controls.skipToNext()
+                        PLAY_PAUSE -> if (playing) {
+                            StartingPlayback.stop()
+                            PendingPlay.cancel()
+                            controls.pause()
+                        }
+                    }
+                    if (!playing) {
+                        MediaRepository.startPlayback(context)
+                        PendingPlay.request(context, controller.packageName)
+                        PendingPlay.startIfReady(listOf(controller))
+                    }
+                }
+
+                MediaSessions.hasIgnoredSession(context) ->
+                    Log.i(
+                        TAG,
+                        "Only ignored players have a session, dropping command $command"
+                    )
+
+                else -> {
+                    Log.i(TAG, "No media session for command $command, sending media key")
+                    val keyCode = when (command) {
+                        PREVIOUS -> KEYCODE_MEDIA_PREVIOUS
+                        NEXT -> KEYCODE_MEDIA_NEXT
+                        else -> KEYCODE_MEDIA_PLAY
+                    }
+                    MediaRepository.startPlayback(context)
+                    shownPackage?.let { PendingPlay.request(context, it) }
+                    MediaSessions.dispatchMediaKey(context, keyCode)
+                }
+            }
+            MediaRepository.refreshAndUpdateWidgets(context)
+        }
     }
 }

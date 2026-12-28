@@ -71,6 +71,73 @@ internal class StatsDatabase private constructor(context: Context, file: File) :
             }
         }
 
+    /** Artist fields of all plays before [time], as recorded, e.g. "A, B". */
+    fun artistsBefore(time: Long): Set<String> =
+        readableDatabase.rawQuery(
+            "SELECT DISTINCT $ARTIST FROM $TABLE WHERE $START < ? AND $END > $START AND $ARTIST IS NOT NULL",
+            arrayOf(time.toString()),
+        ).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+
+    /** Title and artist of all plays with a title before [time]. */
+    fun titlesBefore(time: Long): Set<Pair<String, String?>> =
+        readableDatabase.rawQuery(
+            "SELECT DISTINCT $TITLE, $ARTIST FROM $TABLE WHERE $START < ? AND $END > $START AND $TITLE IS NOT NULL",
+            arrayOf(time.toString()),
+        ).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) {
+                    add(cursor.getString(0) to (if (cursor.isNull(1)) null else cursor.getString(1)))
+                }
+            }
+        }
+
+    /** The last [limit] different titles with their artist, player and when they were last heard. */
+    fun recentTitles(limit: Int): List<PlayRecord> =
+        readableDatabase.rawQuery(
+            "SELECT $TITLE, $ARTIST, $PACKAGE, MAX($START), MAX($END) FROM $TABLE " +
+                    "WHERE $TITLE IS NOT NULL AND $END > $START GROUP BY $TITLE, $ARTIST " +
+                    "ORDER BY MAX($END) DESC LIMIT ?",
+            arrayOf(limit.toString()),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        PlayRecord(
+                            packageName = cursor.getString(2),
+                            start = cursor.getLong(3),
+                            end = cursor.getLong(4),
+                            title = cursor.getString(0),
+                            artist = if (cursor.isNull(1)) null else cursor.getString(1),
+                        ),
+                    )
+                }
+            }
+        }
+
+    /** [importKey] of every stored play. */
+    fun importKeys(): Set<Pair<String, Long>> =
+        readableDatabase.rawQuery("SELECT $PACKAGE, $START FROM $TABLE", null).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) add(
+                    importKey(
+                        cursor.getString(0),
+                        cursor.getLong(1)
+                    )
+                )
+            }
+        }
+
+    fun insertAll(records: List<PlayRecord>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            records.forEach { insert(it.packageName, it.start, it.end, it.title, it.artist) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun earliestStart(): Long? =
         readableDatabase.rawQuery("SELECT MIN($START) FROM $TABLE WHERE $END > $START", null)
             .use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null }

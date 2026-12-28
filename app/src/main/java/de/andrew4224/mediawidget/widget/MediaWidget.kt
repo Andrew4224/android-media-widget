@@ -2,6 +2,7 @@ package de.andrew4224.mediawidget.widget
 
 import android.content.Context
 import android.graphics.drawable.Icon
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
@@ -63,6 +64,9 @@ import de.andrew4224.mediawidget.ui.MainActivity
 /** Glance previews in Android Studio cannot show the embedded track layout, so they get plain text. */
 private val LocalScrollingTitle = staticCompositionLocalOf { false }
 
+/** Factor for the text size of title and artist. */
+private val LocalTextScale = staticCompositionLocalOf { 1f }
+
 class MediaWidget : GlanceAppWidget() {
 
     // NOTE: Exact instead of Responsive, because the cover is sized to the real widget height
@@ -73,11 +77,15 @@ class MediaWidget : GlanceAppWidget() {
         // Re-read on every (re)start so the widget is correct even after process death.
         MediaListenerService.ensureConnected(context)
         MediaRepository.refresh(context)
+        WidgetStyle.refresh(context)
         provideContent {
             val state by MediaRepository.state.collectAsState()
+            val style by WidgetStyle.current.collectAsState()
             CompositionLocalProvider(LocalScrollingTitle provides true) {
-                WidgetTheme(coverColor = (state as? MediaState.Active)?.coverColor) {
-                    WidgetContent(state)
+                WidgetTheme(
+                    coverColor = (state as? MediaState.Active)?.coverColor ?: style.ownColor
+                ) {
+                    WidgetContent(state, style)
                 }
             }
         }
@@ -93,16 +101,25 @@ class MediaWidget : GlanceAppWidget() {
         /** Narrow widgets below this height show only the three buttons. */
         private val MIN_HEIGHT_FOR_NARROW_INFO = 96.dp
 
-        /** Below this height title and artist share one line to leave room for the buttons. */
-        private val MIN_HEIGHT_FOR_TWO_LINES = 88.dp
-
         /** Below this height the buttons sit next to the text instead of below it. */
-        private val MIN_HEIGHT_FOR_STACKED = 64.dp
+        private val MIN_HEIGHT_FOR_STACKED = 72.dp
+
+        /** Below the text the buttons get at least this much height, else the text shares one line. */
+        private val MIN_BUTTONS_HEIGHT = 36.dp
+
+        /** Taller buttons only look stretched; the rest of the room is left around them. */
+        private val MAX_BUTTONS_HEIGHT = 64.dp
+
+        /** Flat widgets drop the cover rather than squeezing the buttons below this width. */
+        private val MIN_FLAT_BUTTONS_WIDTH = 96.dp
+
+        // Heights of title and artist at text size 100 %, measured from the 16 sp and 14 sp lines.
+        private val ONE_LINE_HEIGHT = 22.dp
+        private val TWO_LINES_HEIGHT = 41.dp
         private val PADDING = 6.dp
 
         /** Room kept for title and buttons next to the cover. */
         private val MIN_WIDTH_BESIDE_COVER = 140.dp
-        private val TALL_TEXT_HEIGHT = 48.dp
         private val TALL_BUTTONS_HEIGHT = 56.dp
         private val MIN_TALL_COVER_SIZE = 48.dp
 
@@ -111,20 +128,26 @@ class MediaWidget : GlanceAppWidget() {
         private val SMALL_BUTTON_SIZE = 28.dp
 
         @Composable
-        internal fun WidgetContent(state: MediaState) {
+        internal fun WidgetContent(state: MediaState, style: WidgetStyle = WidgetStyle()) =
+            CompositionLocalProvider(LocalTextScale provides style.textSizePercent / 100f) {
+                WidgetFrame(state, style)
+            }
+
+        @Composable
+        private fun WidgetFrame(state: MediaState, style: WidgetStyle) {
             Box(
                 modifier = GlanceModifier
                     .fillMaxSize()
                     .appWidgetBackground()
-                    .cornerRadius(16.dp)
-                    .background(primaryContainer),
+                    .cornerRadius(style.cornerRadiusDp.dp)
+                    .background(widgetBackground(style.opacityPercent)),
             ) {
                 val active = state as? MediaState.Active
                 val progress = active?.progress
                 if (progress != null) {
                     Box(
                         GlanceModifier.width(LocalSize.current.width * progress).fillMaxHeight()
-                            .background(progressOverlay(active?.coverColor))
+                            .background(progressOverlay(active?.coverColor ?: style.ownColor))
                     ) {}
                 }
                 Box(
@@ -183,58 +206,129 @@ class MediaWidget : GlanceAppWidget() {
             }
         }
 
+        /** Height of [TrackInfo]: its text, or the row of small buttons beside it if that is taller. */
+        private fun trackHeight(singleLine: Boolean, scale: Float, hasSmallButtons: Boolean): Dp =
+            maxOf(
+                (if (singleLine) ONE_LINE_HEIGHT else TWO_LINES_HEIGHT) * scale,
+                if (hasSmallButtons) SMALL_BUTTON_SIZE else 0.dp,
+            )
+
         @Composable
         private fun Player(state: MediaState.Active) {
             val size = LocalSize.current
             val open = openPlayer(state.packageName)
+            val scale = LocalTextScale.current
+            val smallButtons = state.actions.isNotEmpty() || state.canSwitchPlayer
+            val innerHeight = (size.height - PADDING * 2).coerceAtLeast(24.dp)
+            val innerWidth = (size.width - PADDING * 2).coerceAtLeast(24.dp)
+            val tallCover = minOf(
+                innerWidth,
+                innerHeight - trackHeight(false, scale, smallButtons) - TALL_BUTTONS_HEIGHT - 16.dp,
+            )
             if (size.width < MIN_WIDTH_FOR_INFO) {
-                if (size.height < MIN_HEIGHT_FOR_NARROW_INFO) {
-                    Buttons(state, GlanceModifier.fillMaxSize())
-                } else {
-                    Column(modifier = GlanceModifier.fillMaxSize()) {
-                        TrackInfo(state, open, singleLine = false, width = size.width - PADDING * 2)
-                        Spacer(GlanceModifier.height(4.dp))
-                        Buttons(state, GlanceModifier.fillMaxWidth().defaultWeight())
-                    }
+                when {
+                    size.width >= MIN_WIDTH_FOR_MESSAGE_TEXT && tallCover >= MIN_TALL_COVER_SIZE ->
+                        TallPlayer(state, open, innerWidth, tallCover)
+
+                    size.height < MIN_HEIGHT_FOR_NARROW_INFO * scale ->
+                        Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Buttons(
+                                state,
+                                GlanceModifier.fillMaxWidth()
+                                    .height(minOf(innerHeight, MAX_BUTTONS_HEIGHT)),
+                            )
+                        }
+
+                    else -> StackedInfo(
+                        state,
+                        open,
+                        innerWidth,
+                        innerHeight,
+                        GlanceModifier.fillMaxSize()
+                    )
                 }
                 return
             }
-            val innerHeight = (size.height - PADDING * 2).coerceAtLeast(24.dp)
-            val innerWidth = size.width - PADDING * 2
             // Whichever layout gives the bigger cover wins.
             val sideCover = minOf(innerHeight, innerWidth - 8.dp - MIN_WIDTH_BESIDE_COVER)
-            val tallCover =
-                minOf(innerWidth, innerHeight - TALL_TEXT_HEIGHT - TALL_BUTTONS_HEIGHT - 16.dp)
             if (tallCover > sideCover) {
                 TallPlayer(state, open, innerWidth, tallCover)
                 return
             }
+            if (size.height < MIN_HEIGHT_FOR_STACKED) {
+                FlatPlayer(state, open, innerWidth, innerHeight, sideCover.coerceAtLeast(24.dp))
+                return
+            }
+            val cover = sideCover.coerceAtLeast(24.dp)
             Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 // Square cover, flush left; as tall as the widget unless that leaves too little room beside it.
-                Cover(state, open, sideCover.coerceAtLeast(24.dp))
-                if (size.height < MIN_HEIGHT_FOR_STACKED) {
-                    // Very flat widget: one row with text and buttons side by side.
-                    Box(modifier = GlanceModifier.defaultWeight().padding(horizontal = 8.dp)) {
-                        TrackInfo(
-                            state,
-                            open,
-                            singleLine = false,
-                            width = innerWidth - sideCover - innerHeight * 3 - 16.dp,
-                        )
-                    }
-                    Buttons(state, GlanceModifier.width(innerHeight * 3).fillMaxHeight())
-                } else {
-                    Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 8.dp)) {
-                        TrackInfo(
-                            state,
-                            open,
-                            singleLine = size.height < MIN_HEIGHT_FOR_TWO_LINES,
-                            width = innerWidth - sideCover - 8.dp,
-                        )
-                        Spacer(GlanceModifier.height(4.dp))
-                        Buttons(state, GlanceModifier.fillMaxWidth().defaultWeight())
-                    }
+                Cover(state, open, cover)
+                StackedInfo(
+                    state,
+                    open,
+                    innerWidth - cover - 8.dp,
+                    innerHeight,
+                    GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 8.dp),
+                )
+            }
+        }
+
+        /**
+         * Title and artist above the buttons, both centered in the height. Two lines are used as long
+         * as the buttons keep [MIN_BUTTONS_HEIGHT]; the buttons never grow beyond [MAX_BUTTONS_HEIGHT].
+         */
+        @Composable
+        private fun StackedInfo(
+            state: MediaState.Active,
+            open: Action,
+            width: Dp,
+            innerHeight: Dp,
+            modifier: GlanceModifier,
+        ) {
+            val scale = LocalTextScale.current
+            val smallButtons = state.actions.isNotEmpty() || state.canSwitchPlayer
+            val twoLines =
+                innerHeight - trackHeight(false, scale, smallButtons) - 4.dp >= MIN_BUTTONS_HEIGHT
+            val buttonsHeight = (innerHeight - trackHeight(!twoLines, scale, smallButtons) - 4.dp)
+                .coerceIn(24.dp, MAX_BUTTONS_HEIGHT)
+            Column(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+                TrackInfo(state, open, singleLine = !twoLines, width = width)
+                Spacer(GlanceModifier.height(4.dp))
+                Buttons(state, GlanceModifier.fillMaxWidth().height(buttonsHeight))
+            }
+        }
+
+        /**
+         * Very flat widget: cover, text and buttons in one row. The text keeps [MIN_TITLE_WIDTH];
+         * if the buttons would get narrower than [MIN_FLAT_BUTTONS_WIDTH], the cover goes instead.
+         */
+        @Composable
+        private fun FlatPlayer(
+            state: MediaState.Active,
+            open: Action,
+            innerWidth: Dp,
+            innerHeight: Dp,
+            coverSize: Dp,
+        ) {
+            val textRoom = MIN_TITLE_WIDTH + 16.dp
+            val cover = coverSize.takeIf { innerWidth - it - textRoom >= MIN_FLAT_BUTTONS_WIDTH }
+            val buttonsWidth = minOf(innerHeight * 3, innerWidth - (cover ?: 0.dp) - textRoom)
+                .coerceAtLeast(MIN_FLAT_BUTTONS_WIDTH)
+            val singleLine = innerHeight < trackHeight(false, LocalTextScale.current, false)
+            Row(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (cover != null) Cover(state, open, cover)
+                Box(modifier = GlanceModifier.defaultWeight().padding(horizontal = 8.dp)) {
+                    TrackInfo(
+                        state,
+                        open,
+                        singleLine = singleLine,
+                        width = innerWidth - (cover ?: 0.dp) - buttonsWidth - 16.dp,
+                    )
                 }
+                Buttons(state, GlanceModifier.width(buttonsWidth).fillMaxHeight())
             }
         }
 
@@ -261,11 +355,30 @@ class MediaWidget : GlanceAppWidget() {
             }
         }
 
+        /** The cover inside [size], inset so that its shadow fits around it. */
         @Composable
         private fun Cover(state: MediaState.Active, open: Action, size: Dp) {
+            Box(modifier = GlanceModifier.size(size).clickable(open)) {
+                Image(
+                    provider = ImageProvider(R.drawable.widget_cover_shadow),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = GlanceModifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = GlanceModifier.fillMaxSize()
+                        .padding(start = 4.dp, top = 3.dp, end = 4.dp, bottom = 5.dp),
+                ) {
+                    CoverImage(state, size)
+                }
+            }
+        }
+
+        @Composable
+        private fun CoverImage(state: MediaState.Active, size: Dp) {
             val description = stringResource(R.string.cd_cover)
             Box(
-                modifier = GlanceModifier.size(size).cornerRadius(12.dp).clickable(open),
+                modifier = GlanceModifier.fillMaxSize().cornerRadius(12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 if (state.cover != null) {
@@ -354,7 +467,18 @@ class MediaWidget : GlanceAppWidget() {
             val layout =
                 if (singleLine) R.layout.widget_track_one_line else R.layout.widget_track_two_lines
             val argb = color.getColor(context).toArgb()
+            val scale = LocalTextScale.current
             val views = RemoteViews(context.packageName, layout).apply {
+                setTextViewTextSize(
+                    R.id.track_title,
+                    TypedValue.COMPLEX_UNIT_SP,
+                    TITLE_SIZE * scale
+                )
+                setTextViewTextSize(
+                    R.id.track_artist,
+                    TypedValue.COMPLEX_UNIT_SP,
+                    (if (singleLine) TITLE_SIZE else ARTIST_SIZE) * scale,
+                )
                 setTextViewText(R.id.track_title, title)
                 setTextColor(R.id.track_title, argb)
                 setTextColor(R.id.track_artist, argb)
@@ -404,15 +528,25 @@ class MediaWidget : GlanceAppWidget() {
                         Text(
                             text = artist,
                             maxLines = 1,
-                            style = TextStyle(color = color, fontSize = 14.sp)
+                            style = TextStyle(
+                                color = color,
+                                fontSize = (ARTIST_SIZE * LocalTextScale.current).sp
+                            )
                         )
                     }
                 }
             }
         }
 
-        private fun titleStyle(color: ColorProvider) =
-            TextStyle(color = color, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        @Composable
+        private fun titleStyle(color: ColorProvider) = TextStyle(
+            color = color,
+            fontSize = (TITLE_SIZE * LocalTextScale.current).sp,
+            fontWeight = FontWeight.Medium,
+        )
+
+        private const val TITLE_SIZE = 16f
+        private const val ARTIST_SIZE = 14f
 
         /** The controls share [modifier]'s area equally; icons scale with it. */
         @Composable

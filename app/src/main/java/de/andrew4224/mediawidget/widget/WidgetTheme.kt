@@ -1,5 +1,10 @@
 package de.andrew4224.mediawidget.widget
 
+import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Configuration.UI_MODE_NIGHT_MASK
+import android.content.res.Configuration.UI_MODE_NIGHT_NO
+import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.S
 import androidx.annotation.ColorRes
@@ -16,7 +21,11 @@ import androidx.glance.LocalContext
 import androidx.glance.color.ColorProvider
 import androidx.glance.color.ColorProviders
 import androidx.glance.material3.ColorProviders
+import de.andrew4224.mediawidget.AppSettings
 import de.andrew4224.mediawidget.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import androidx.glance.unit.ColorProvider as GlanceColorProvider
 
 @Composable
@@ -98,6 +107,49 @@ private fun ThemedContent(coverColor: Int?, content: @Composable () -> Unit) {
 /** Widget background. */
 internal val primaryContainer: GlanceColorProvider
     @Composable get() = GlanceTheme.colors.primaryContainer
+
+/** Look of the widget chosen in the appearance settings. */
+data class WidgetStyle(
+    val opacityPercent: Int = AppSettings.DEFAULT_BACKGROUND_OPACITY,
+    val cornerRadiusDp: Int = AppSettings.DEFAULT_CORNER_RADIUS,
+    val textSizePercent: Int = AppSettings.DEFAULT_TEXT_SIZE,
+    /** Replaces the system colors where no cover color applies. */
+    val ownColor: Int? = null,
+) {
+    companion object {
+        private val _current = MutableStateFlow(WidgetStyle())
+        val current: StateFlow<WidgetStyle> = _current.asStateFlow()
+
+        fun refresh(context: Context) {
+            _current.value = WidgetStyle(
+                AppSettings.backgroundOpacity(context),
+                AppSettings.cornerRadius(context),
+                AppSettings.textSize(context),
+                AppSettings.ownColor(context),
+            )
+        }
+    }
+}
+
+/** [primaryContainer] with the chosen opacity, resolved for day and night separately. */
+@Composable
+internal fun widgetBackground(opacityPercent: Int): GlanceColorProvider {
+    val provider = primaryContainer
+    if (opacityPercent >= 100) return provider
+    val context = LocalContext.current
+    val alpha = opacityPercent / 100f
+    return ColorProvider(
+        day = provider.getColor(context.withNightMode(false)).copy(alpha = alpha),
+        night = provider.getColor(context.withNightMode(true)).copy(alpha = alpha),
+    )
+}
+
+private fun Context.withNightMode(night: Boolean): Context {
+    val configuration = Configuration(resources.configuration)
+    configuration.uiMode = (configuration.uiMode and UI_MODE_NIGHT_MASK.inv()) or
+            if (night) UI_MODE_NIGHT_YES else UI_MODE_NIGHT_NO
+    return createConfigurationContext(configuration)
+}
 
 /** Text and icons on [primaryContainer]. */
 internal val onPrimaryContainer: GlanceColorProvider

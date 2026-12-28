@@ -19,6 +19,7 @@ import de.andrew4224.mediawidget.media.PlayerAction
 import de.andrew4224.mediawidget.media.PlayerActions
 import de.andrew4224.mediawidget.widget.MediaWidget
 import de.andrew4224.mediawidget.widget.MediaWidgetReceiver
+import de.andrew4224.mediawidget.widget.WidgetStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +50,11 @@ data class SettingsUiState(
     val retryDuration: Int = AppSettings.DEFAULT_RETRY_DURATION,
     val retryInterval: Int = AppSettings.DEFAULT_RETRY_INTERVAL,
     val coverColors: Boolean = true,
+    val backgroundOpacity: Int = AppSettings.DEFAULT_BACKGROUND_OPACITY,
+    val cornerRadius: Int = AppSettings.DEFAULT_CORNER_RADIUS,
+    val textSize: Int = AppSettings.DEFAULT_TEXT_SIZE,
+    /** Replaces the system colors; null keeps them. */
+    val ownColor: Int? = null,
     val players: List<PlayerOption> = emptyList(),
 )
 
@@ -73,6 +79,14 @@ class SettingsViewModel(
     private val saveRetryInterval: (Int) -> Unit,
     loadCoverColors: () -> Boolean,
     private val saveCoverColors: (Boolean) -> Unit,
+    loadBackgroundOpacity: () -> Int,
+    private val saveBackgroundOpacity: (Int) -> Unit,
+    loadCornerRadius: () -> Int,
+    private val saveCornerRadius: (Int) -> Unit,
+    loadTextSize: () -> Int,
+    private val saveTextSize: (Int) -> Unit,
+    loadOwnColor: () -> Int?,
+    private val saveOwnColor: (Int?) -> Unit,
     private val loadPlayers: () -> List<PlayerOption>,
     private val savePlayerIgnored: (String, Boolean) -> Unit,
     private val saveFavorite: (String, Boolean) -> Unit,
@@ -92,6 +106,10 @@ class SettingsViewModel(
     private val retryDuration = MutableStateFlow(loadRetryDuration())
     private val retryInterval = MutableStateFlow(loadRetryInterval())
     private val coverColors = MutableStateFlow(loadCoverColors())
+    private val backgroundOpacity = MutableStateFlow(loadBackgroundOpacity())
+    private val cornerRadius = MutableStateFlow(loadCornerRadius())
+    private val textSize = MutableStateFlow(loadTextSize())
+    private val ownColor = MutableStateFlow(loadOwnColor())
     private val players = MutableStateFlow(loadPlayers())
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -129,6 +147,22 @@ class SettingsViewModel(
             retryInterval = play.retryInterval,
             coverColors = play.coverColors,
         )
+    }.combine(
+        combine(
+            backgroundOpacity,
+            cornerRadius,
+            textSize,
+            ownColor
+        ) { opacity, radius, size, color ->
+            WidgetStyle(opacity, radius, size, color)
+        },
+    ) { state, style ->
+        state.copy(
+            backgroundOpacity = style.opacityPercent,
+            cornerRadius = style.cornerRadiusDp,
+            textSize = style.textSizePercent,
+            ownColor = style.ownColor,
+        )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -140,6 +174,10 @@ class SettingsViewModel(
             retryDuration = retryDuration.value,
             retryInterval = retryInterval.value,
             coverColors = coverColors.value,
+            backgroundOpacity = backgroundOpacity.value,
+            cornerRadius = cornerRadius.value,
+            textSize = textSize.value,
+            ownColor = ownColor.value,
             players = players.value,
         ),
     )
@@ -183,6 +221,30 @@ class SettingsViewModel(
         saveCoverColors(enabled)
         coverColors.value = enabled
         refreshMedia()
+        viewModelScope.launch { updateWidgets() }
+    }
+
+    fun setBackgroundOpacity(percent: Int) {
+        saveBackgroundOpacity(percent)
+        backgroundOpacity.value = percent
+        viewModelScope.launch { updateWidgets() }
+    }
+
+    fun setCornerRadius(dp: Int) {
+        saveCornerRadius(dp)
+        cornerRadius.value = dp
+        viewModelScope.launch { updateWidgets() }
+    }
+
+    fun setTextSize(percent: Int) {
+        saveTextSize(percent)
+        textSize.value = percent
+        viewModelScope.launch { updateWidgets() }
+    }
+
+    fun setOwnColor(color: Int?) {
+        saveOwnColor(color)
+        ownColor.value = color
         viewModelScope.launch { updateWidgets() }
     }
 
@@ -236,6 +298,26 @@ class SettingsViewModel(
                     saveRetryInterval = { AppSettings.setRetryInterval(app, it) },
                     loadCoverColors = { AppSettings.coverColors(app) },
                     saveCoverColors = { AppSettings.setCoverColors(app, it) },
+                    loadBackgroundOpacity = { AppSettings.backgroundOpacity(app) },
+                    saveBackgroundOpacity = {
+                        AppSettings.setBackgroundOpacity(app, it)
+                        WidgetStyle.refresh(app)
+                    },
+                    loadCornerRadius = { AppSettings.cornerRadius(app) },
+                    saveCornerRadius = {
+                        AppSettings.setCornerRadius(app, it)
+                        WidgetStyle.refresh(app)
+                    },
+                    loadTextSize = { AppSettings.textSize(app) },
+                    saveTextSize = {
+                        AppSettings.setTextSize(app, it)
+                        WidgetStyle.refresh(app)
+                    },
+                    loadOwnColor = { AppSettings.ownColor(app) },
+                    saveOwnColor = {
+                        AppSettings.setOwnColor(app, it)
+                        WidgetStyle.refresh(app)
+                    },
                     loadPlayers = { loadPlayers(app) },
                     savePlayerIgnored = { packageName, ignored ->
                         AppSettings.setPlayerIgnored(app, packageName, ignored)

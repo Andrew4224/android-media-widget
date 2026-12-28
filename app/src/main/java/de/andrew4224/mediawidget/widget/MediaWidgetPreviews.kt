@@ -157,3 +157,30 @@ private fun TallPreview() = WidgetTheme { MediaWidget.WidgetContent(previewTrack
 @Preview(widthDp = 320, heightDp = 380)
 @Composable
 private fun LargePreview() = WidgetTheme { MediaWidget.WidgetContent(previewTrack) }
+
+// Typical cell sizes of Android 12+ launchers in portrait: 73n - 16 dp wide, 118n - 16 dp high.
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 130, heightDp = 220)
+@Composable
+private fun TwoByTwoPreview() = WidgetTheme { MediaWidget.WidgetContent(previewTrack) }
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 130, heightDp = 102)
+@Composable
+private fun TwoByOnePreview() = WidgetTheme { MediaWidget.WidgetContent(previewTrack) }
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 203, heightDp = 57)
+@Composable
+private fun FlatThreeByOnePreview() = WidgetTheme { MediaWidget.WidgetContent(previewTrack) }
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 276, heightDp = 220)
+@Composable
+private fun FourByTwoPreview() = WidgetTheme { MediaWidget.WidgetContent(previewTrack) }
+
+@OptIn(ExperimentalGlancePreviewApi::class)
+@Preview(widthDp = 276, heightDp = 102)
+@Composable
+private fun LargeTextPreview() =
+    WidgetTheme { MediaWidget.WidgetContent(previewTrack, WidgetStyle(textSizePercent = 130)) }

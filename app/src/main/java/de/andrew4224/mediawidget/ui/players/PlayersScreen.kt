@@ -29,7 +29,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -62,7 +61,11 @@ import de.andrew4224.mediawidget.R
 import de.andrew4224.mediawidget.media.MediaSessions.SPOTIFY_PACKAGE
 import de.andrew4224.mediawidget.media.PlayerAction
 import de.andrew4224.mediawidget.media.PlayerActions
+import de.andrew4224.mediawidget.ui.common.AppCard
 import de.andrew4224.mediawidget.ui.common.AppTheme
+import de.andrew4224.mediawidget.ui.common.HowItWorksCard
+import de.andrew4224.mediawidget.ui.common.IconBadge
+import de.andrew4224.mediawidget.ui.common.PAGE_PADDING
 import de.andrew4224.mediawidget.ui.common.PageHeader
 import de.andrew4224.mediawidget.ui.common.cardBackground
 import de.andrew4224.mediawidget.ui.common.colorScheme
@@ -74,7 +77,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PlayersScreen(
     players: List<PlayerOption>,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onPlayerEnabledChange: (String, Boolean) -> Unit,
     onFavoriteChange: (String, Boolean) -> Unit,
     onWidgetActionChange: (String, PlayerAction, Boolean) -> Unit,
@@ -95,48 +98,19 @@ fun PlayersScreen(
         if (order != players.map { it.packageName }) onOrderChange(order)
     }
     AppTheme {
-        Scaffold(containerColor = pageBackground) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(pageBackground),
+        ) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = PAGE_PADDING, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item { PageHeader(stringResource(R.string.settings_players_title), onBack) }
-                item {
-                    Column(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (players.isEmpty()) {
-                            Text(stringResource(R.string.settings_players_none))
-                        } else {
-                            Text(stringResource(R.string.settings_players_text))
-                            Text(
-                                stringResource(R.string.settings_players_favorite),
-                                style = typography.bodySmall
-                            )
-                            Text(
-                                stringResource(R.string.settings_players_switch),
-                                style = typography.bodySmall
-                            )
-                            Text(
-                                stringResource(R.string.settings_players_actions),
-                                style = typography.bodySmall
-                            )
-                            Text(
-                                stringResource(R.string.settings_players_connected),
-                                style = typography.bodySmall
-                            )
-                            Text(
-                                stringResource(R.string.settings_players_forget),
-                                style = typography.bodySmall
-                            )
-                        }
-                    }
-                }
+                item { HowItWorks(players.isEmpty()) }
                 if (players.isNotEmpty() && players.all { it.isIgnored }) {
                     item { AllPlayersOffWarning() }
                 }
@@ -182,6 +156,34 @@ fun PlayersScreen(
             }
         }
     }
+}
+
+/** The explanations of the page, folded away until they are wanted. */
+@Composable
+private fun HowItWorks(noPlayers: Boolean) {
+    if (noPlayers) {
+        AppCard {
+            Row(
+                modifier = Modifier.padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconBadge(R.drawable.ic_music_note)
+                Spacer(Modifier.width(16.dp))
+                Text(stringResource(R.string.settings_players_none), style = typography.bodyMedium)
+            }
+        }
+        return
+    }
+    HowItWorksCard(
+        summary = stringResource(R.string.settings_players_text),
+        details = listOf(
+            R.string.settings_players_favorite,
+            R.string.settings_players_switch,
+            R.string.settings_players_actions,
+            R.string.settings_players_connected,
+            R.string.settings_players_forget,
+        ),
+    )
 }
 
 @Composable
@@ -459,7 +461,6 @@ private fun PlayersScreenPreview() {
             ),
             PlayerOption("com.google.android.youtube", "YouTube", isIgnored = true),
         ),
-        onBack = {},
         onPlayerEnabledChange = { _, _ -> },
         onFavoriteChange = { _, _ -> },
         onWidgetActionChange = { _, _, _ -> },
@@ -473,7 +474,6 @@ private fun PlayersScreenPreview() {
 private fun PlayersScreenAllOffPreview() {
     PlayersScreen(
         players = listOf(PlayerOption(SPOTIFY_PACKAGE, "Spotify", isIgnored = true)),
-        onBack = {},
         onPlayerEnabledChange = { _, _ -> },
         onFavoriteChange = { _, _ -> },
         onWidgetActionChange = { _, _, _ -> },
