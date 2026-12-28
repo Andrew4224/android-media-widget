@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Updated dependencies: Compose BOM 2026.12.00, fragment 1.9.2, coreKtx 1.20.0 and kotlin 2.5.0.
+
 ## [0.6] - 2026-12-23
 
 ### Added
@@ -51,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The time until the player is opened when a tap on play does nothing can now be chosen in the
+  settings (2, 4, 6, 8 or 10 seconds, default 4) instead of only turning it on or off. If it was
   settings (2, 4, 6, 8 or 10 seconds, default 4) instead of only turning it on or off. If it was
   turned off in 0.4, it stays off.
 - The open symbol on the cover is gone; a turned-off player is only indicated by the open symbol on
